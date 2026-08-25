@@ -101,6 +101,7 @@ export const validateCandidateGeometry = (
       segment.end.y + radius > context.bounds.maxY + EPSILON
     )
       return false
+    if (segment.throughObstacle) return true
     for (const obstacle of context.obstacles) {
       if (!isObstacleOnLayer(obstacle, segment.layer, context.layerCount))
         continue

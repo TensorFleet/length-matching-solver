@@ -69,6 +69,7 @@ export const reconstructSimplifiedPcbTraces = (input: {
 
     const rebuilt: SimplifiedPcbTraceRoutePoint[] = []
     let viaIndex = 0
+    let throughObstacleIndex = 0
     const createWire = (
       point: (typeof hdRoute.route)[number],
     ): SimplifiedPcbTraceWireRoutePoint => ({
@@ -87,9 +88,40 @@ export const reconstructSimplifiedPcbTraces = (input: {
         continue
       }
       if (Math.hypot(previous.x - point.x, previous.y - point.y) > 1e-8)
-        throw new Error(
-          `PostProcessingSolver: matched connection "${hdRoute.connectionName}" moves while changing layers`,
+        if (previous.toNextSegmentType !== "through_obstacle")
+          throw new Error(
+            `PostProcessingSolver: matched connection "${hdRoute.connectionName}" moves while changing layers`,
+          )
+      if (previous.toNextSegmentType === "through_obstacle") {
+        const template =
+          binding.throughObstacleTemplates[throughObstacleIndex++]
+        if (!template)
+          throw new Error(
+            `PostProcessingSolver: matched connection "${hdRoute.connectionName}" added an unbound through-obstacle transition`,
+          )
+        const fromLayer = getLayerName(previous.z, simpleRouteJson.layerCount)
+        const toLayer = getLayerName(point.z, simpleRouteJson.layerCount)
+        const templateLayers = new Set([
+          template.from_layer,
+          template.to_layer,
+        ])
+        if (
+          Math.hypot(
+            template.start.x - previous.x,
+            template.start.y - previous.y,
+          ) > 1e-8 ||
+          Math.hypot(template.end.x - point.x, template.end.y - point.y) >
+            1e-8 ||
+          !templateLayers.has(fromLayer) ||
+          !templateLayers.has(toLayer)
         )
+          throw new Error(
+            `PostProcessingSolver: matched connection "${hdRoute.connectionName}" changed a preserved through-obstacle transition`,
+          )
+        rebuilt.push({ ...template, from_layer: fromLayer, to_layer: toLayer })
+        rebuilt.push(createWire(point))
+        continue
+      }
       const template = binding.viaTemplates[viaIndex++]
       if (!template)
         throw new Error(
@@ -112,6 +144,10 @@ export const reconstructSimplifiedPcbTraces = (input: {
     if (viaIndex !== binding.viaTemplates.length)
       throw new Error(
         `PostProcessingSolver: matched connection "${hdRoute.connectionName}" removed a preserved via`,
+      )
+    if (throughObstacleIndex !== binding.throughObstacleTemplates.length)
+      throw new Error(
+        `PostProcessingSolver: matched connection "${hdRoute.connectionName}" removed a preserved through-obstacle transition`,
       )
     const wires = rebuilt.filter(
       (entry): entry is SimplifiedPcbTraceWireRoutePoint =>
@@ -142,10 +178,12 @@ export const reconstructSimplifiedPcbTraces = (input: {
     const first = parseSimplifiedPcbTrace(
       firstMatch.trace,
       simpleRouteJson.layerCount,
+      { allowThroughObstacle: true },
     )
     const second = parseSimplifiedPcbTrace(
       secondMatch.trace,
       simpleRouteJson.layerCount,
+      { allowThroughObstacle: true },
     )
     const finalLengthDifference = Math.abs(
       getSimplifiedTraceLength(first) - getSimplifiedTraceLength(second),

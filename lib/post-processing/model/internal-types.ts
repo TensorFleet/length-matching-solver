@@ -1,5 +1,6 @@
 import type {
   SimplifiedPcbTrace,
+  SimplifiedPcbTraceThroughObstacleRoutePoint,
   SimplifiedPcbTraceViaRoutePoint,
 } from "../../types"
 
@@ -17,6 +18,7 @@ export type CopperSegment = {
   width: number
   connectionName: string
   terminal: "start" | "end" | "both" | null
+  throughObstacle?: boolean
 }
 
 export type CopperVia = Point & {
@@ -32,6 +34,7 @@ export type ParsedTrace = {
   segments: CopperSegment[]
   vias: CopperVia[]
   transitions: SimplifiedPcbTraceViaRoutePoint[]
+  throughObstacleTransitions: SimplifiedPcbTraceThroughObstacleRoutePoint[]
   width: number
   viaDiameter: number
   startPortId?: string
