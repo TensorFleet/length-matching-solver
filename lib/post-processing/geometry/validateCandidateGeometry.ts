@@ -16,6 +16,11 @@ export type CandidateGeometryContext = {
   obstacles: Obstacle[]
   bounds: { minX: number; maxX: number; minY: number; maxY: number }
   layerCount: number
+  obstacleMargin?: number
+  diagnostics?: string[]
+  allowViaLeadInOverlap?: boolean
+  replaceableTrackConnectionNames?: ReadonlySet<string>
+  circularViaObstacles?: boolean
 }
 
 /** Validate complete replacement copper against bounds, obstacles, and immutable copper. */
@@ -25,6 +30,19 @@ export const validateCandidateGeometry = (
   context: CandidateGeometryContext,
 ): boolean => {
   const EPSILON = 1e-7
+  const report = (diagnostic: string): false => {
+    context.diagnostics?.push(diagnostic)
+    return false
+  }
+  const isReplaceableTrackObstacle = (obstacle: Obstacle): boolean =>
+    obstacle.obstacleId?.startsWith("track_") === true &&
+    obstacle.connectedTo.some((name) =>
+      context.replaceableTrackConnectionNames?.has(name),
+    )
+  const isCircularViaObstacle = (obstacle: Obstacle): boolean =>
+    context.circularViaObstacles === true &&
+    obstacle.obstacleId?.startsWith("via_") === true &&
+    Math.abs(obstacle.width - obstacle.height) <= EPSILON
 
   const rotateIntoObstacle = (point: Point, obstacle: Obstacle): Point => {
     const radians = (-(obstacle.ccwRotationDegrees ?? 0) * Math.PI) / 180
@@ -100,10 +118,16 @@ export const validateCandidateGeometry = (
       segment.end.y - radius < context.bounds.minY - EPSILON ||
       segment.end.y + radius > context.bounds.maxY + EPSILON
     )
-      return false
+      return report(`segment-${segment.connectionName}-outside-bounds`)
     if (segment.throughObstacle) return true
     for (const obstacle of context.obstacles) {
       if (!isObstacleOnLayer(obstacle, segment.layer, context.layerCount))
+        continue
+      if (isReplaceableTrackObstacle(obstacle)) continue
+      if (
+        context.replaceableTrackConnectionNames?.has(segment.connectionName) &&
+        obstacle.connectedTo.includes(segment.connectionName)
+      )
         continue
       const terminalPoints =
         segment.terminal === "both"
@@ -122,22 +146,26 @@ export const validateCandidateGeometry = (
             Math.abs(localTerminal.y) <= obstacle.height / 2 + EPSILON
           )
         })
-      if (
-        !exitsConnectedTerminalObstacle &&
-        segmentTouchesInflatedObstacle(
-          segment,
-          obstacle,
-          radius + segment.width,
+      const obstacleMargin = context.obstacleMargin ?? segment.width
+      const touchesObstacle = isCircularViaObstacle(obstacle)
+        ? pointToSegmentDistance(obstacle.center, segment.start, segment.end) <
+          obstacle.width / 2 + radius + obstacleMargin - EPSILON
+        : segmentTouchesInflatedObstacle(
+            segment,
+            obstacle,
+            radius + obstacleMargin,
+          )
+      if (!exitsConnectedTerminalObstacle && touchesObstacle)
+        return report(
+          `segment-${segment.connectionName}-obstacle-${obstacle.obstacleId ?? "unknown"}`,
         )
-      )
-        return false
     }
     for (const other of immutableCopper.segments) {
       if (other.layer !== segment.layer) continue
       const requiredDistance =
         segment.width / 2 +
         other.width / 2 +
-        Math.max(segment.width, other.width)
+        (context.obstacleMargin ?? Math.max(segment.width, other.width))
       if (
         getMinimumSegmentDistance(
           segment.start,
@@ -147,17 +175,23 @@ export const validateCandidateGeometry = (
         ) <
         requiredDistance - EPSILON
       )
-        return false
+        return report(
+          `segment-${segment.connectionName}-trace-${other.connectionName}`,
+        )
     }
     for (const via of immutableCopper.vias) {
       if (!via.layers.includes(segment.layer)) continue
       const requiredDistance =
-        segment.width / 2 + via.diameter / 2 + segment.width
+        segment.width / 2 +
+        via.diameter / 2 +
+        (context.obstacleMargin ?? segment.width)
       if (
         pointToSegmentDistance(via, segment.start, segment.end) <
         requiredDistance - EPSILON
       )
-        return false
+        return report(
+          `segment-${segment.connectionName}-via-${via.connectionName}`,
+        )
     }
     return true
   }
@@ -174,12 +208,18 @@ export const validateCandidateGeometry = (
       via.y - radius < context.bounds.minY - EPSILON ||
       via.y + radius > context.bounds.maxY + EPSILON
     )
-      return false
+      return report(`via-${via.connectionName}-outside-bounds`)
     for (const obstacle of context.obstacles) {
       if (
         !via.layers.some((layer) =>
           isObstacleOnLayer(obstacle, layer, context.layerCount),
         )
+      )
+        continue
+      if (isReplaceableTrackObstacle(obstacle)) continue
+      if (
+        context.replaceableTrackConnectionNames?.has(via.connectionName) &&
+        obstacle.connectedTo.includes(via.connectionName)
       )
         continue
       const local = rotateIntoObstacle(via, obstacle)
@@ -188,32 +228,42 @@ export const validateCandidateGeometry = (
         obstacle.connectedTo.includes(via.connectionName) &&
         Math.abs(local.x) <= obstacle.width / 2 + EPSILON &&
         Math.abs(local.y) <= obstacle.height / 2 + EPSILON
-      if (
-        !exitsConnectedTerminalObstacle &&
-        Math.abs(local.x) <= obstacle.width / 2 + radius + via.diameter &&
-        Math.abs(local.y) <= obstacle.height / 2 + radius + via.diameter
-      )
-        return false
+      const obstacleMargin = context.obstacleMargin ?? via.diameter
+      const touchesObstacle = isCircularViaObstacle(obstacle)
+        ? Math.hypot(via.x - obstacle.center.x, via.y - obstacle.center.y) <
+          obstacle.width / 2 + radius + obstacleMargin - EPSILON
+        : Math.abs(local.x) <= obstacle.width / 2 + radius + obstacleMargin &&
+          Math.abs(local.y) <= obstacle.height / 2 + radius + obstacleMargin
+      if (!exitsConnectedTerminalObstacle && touchesObstacle)
+        return report(
+          `via-${via.connectionName}-obstacle-${obstacle.obstacleId ?? "unknown"}`,
+        )
     }
     for (const segment of immutableCopper.segments) {
       if (!via.layers.includes(segment.layer)) continue
       const requiredDistance =
-        radius + segment.width / 2 + Math.max(via.diameter, segment.width)
+        radius +
+        segment.width / 2 +
+        (context.obstacleMargin ?? Math.max(via.diameter, segment.width))
       if (
         pointToSegmentDistance(via, segment.start, segment.end) <
         requiredDistance - EPSILON
       )
-        return false
+        return report(
+          `via-${via.connectionName}-trace-${segment.connectionName}`,
+        )
     }
     for (const other of immutableCopper.vias) {
       if (!other.layers.some((layer) => via.layers.includes(layer))) continue
       const requiredDistance =
-        radius + other.diameter / 2 + Math.max(via.diameter, other.diameter)
+        radius +
+        other.diameter / 2 +
+        (context.obstacleMargin ?? Math.max(via.diameter, other.diameter))
       if (
         Math.hypot(via.x - other.x, via.y - other.y) <
         requiredDistance - EPSILON
       )
-        return false
+        return report(`via-${via.connectionName}-via-${other.connectionName}`)
     }
     return true
   }
@@ -316,8 +366,13 @@ export const validateCandidateGeometry = (
         if (!via.layers.includes(segment.layer)) continue
         const touchesViaEndpoint =
           Math.hypot(via.x - segment.start.x, via.y - segment.start.y) <=
-            EPSILON ||
-          Math.hypot(via.x - segment.end.x, via.y - segment.end.y) <= EPSILON
+            (context.allowViaLeadInOverlap
+              ? via.diameter / 2 + segment.width / 2 + EPSILON
+              : EPSILON) ||
+          Math.hypot(via.x - segment.end.x, via.y - segment.end.y) <=
+            (context.allowViaLeadInOverlap
+              ? via.diameter / 2 + segment.width / 2 + EPSILON
+              : EPSILON)
         if (
           !touchesViaEndpoint &&
           pointToSegmentDistance(via, segment.start, segment.end) <
@@ -333,20 +388,18 @@ export const validateCandidateGeometry = (
     context.immutableTraces,
     context.layerCount,
   )
-  if (
-    !membersRemainSeparate(first, second) ||
-    hasSelfCollision(first) ||
-    hasSelfCollision(second)
-  )
-    return false
-  for (const parsed of [first, second]) {
+  if (!membersRemainSeparate(first, second))
+    return report("pair-members-overlap")
+  if (hasSelfCollision(first)) return report("first-member-self-collision")
+  if (hasSelfCollision(second)) return report("second-member-self-collision")
+  for (const [index, parsed] of [first, second].entries()) {
     if (
       parsed.segments.some(
         (segment) => !isSegmentValid(segment, context, immutableCopper),
       ) ||
       parsed.vias.some((via) => !isViaValid(via, context, immutableCopper))
     )
-      return false
+      return report(`${index === 0 ? "first" : "second"}-member-clearance`)
   }
   return true
 }
