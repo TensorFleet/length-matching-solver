@@ -124,10 +124,8 @@ export const createLengthMatchingBinding = (input: {
           )
         const current = route.at(-1)!
         if (
-          Math.hypot(
-            current.x - entry.start.x,
-            current.y - entry.start.y,
-          ) > 1e-8
+          Math.hypot(current.x - entry.start.x, current.y - entry.start.y) >
+          1e-8
         )
           route.push({
             x: entry.start.x,

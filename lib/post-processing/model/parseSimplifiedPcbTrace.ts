@@ -152,10 +152,8 @@ export const parseSimplifiedPcbTrace = (
       const toLayer =
         fromLayer === entry.from_layer ? entry.to_layer : entry.from_layer
       if (
-        Math.hypot(
-          entry.start.x - entry.end.x,
-          entry.start.y - entry.end.y,
-        ) > POSITION_EPSILON
+        Math.hypot(entry.start.x - entry.end.x, entry.start.y - entry.end.y) >
+        POSITION_EPSILON
       )
         segments.push({
           start: entry.start,

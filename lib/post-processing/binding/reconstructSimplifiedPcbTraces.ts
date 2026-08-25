@@ -101,10 +101,7 @@ export const reconstructSimplifiedPcbTraces = (input: {
           )
         const fromLayer = getLayerName(previous.z, simpleRouteJson.layerCount)
         const toLayer = getLayerName(point.z, simpleRouteJson.layerCount)
-        const templateLayers = new Set([
-          template.from_layer,
-          template.to_layer,
-        ])
+        const templateLayers = new Set([template.from_layer, template.to_layer])
         if (
           Math.hypot(
             template.start.x - previous.x,
