@@ -123,6 +123,20 @@ export const parseSimplifiedPcbTrace = (
         throw new Error(
           `trace "${trace.connection_name}" contains unsupported through-obstacle geometry`,
         )
+      const transitionLayers = getTransitionLayers(
+        entry.from_layer,
+        entry.to_layer,
+        layerCount,
+      )
+      if (
+        getLayerIndex(entry.from_layer, layerCount) < 0 ||
+        getLayerIndex(entry.to_layer, layerCount) < 0 ||
+        entry.from_layer === entry.to_layer ||
+        transitionLayers.length < 2
+      )
+        throw new Error(
+          `trace "${trace.connection_name}" has an invalid through-obstacle transition`,
+        )
       if (!current)
         throw new Error(
           `trace "${trace.connection_name}" has a leading through-obstacle transition`,
@@ -155,15 +169,16 @@ export const parseSimplifiedPcbTrace = (
         Math.hypot(entry.start.x - entry.end.x, entry.start.y - entry.end.y) >
         POSITION_EPSILON
       )
-        segments.push({
-          start: entry.start,
-          end: entry.end,
-          layer: fromLayer,
-          width: entry.width,
-          connectionName: trace.connection_name,
-          terminal: null,
-          throughObstacle: true,
-        })
+        for (const layer of transitionLayers)
+          segments.push({
+            start: entry.start,
+            end: entry.end,
+            layer,
+            width: entry.width,
+            connectionName: trace.connection_name,
+            terminal: null,
+            throughObstacle: true,
+          })
       throughObstacleTransitions.push({
         ...entry,
         from_layer: fromLayer,

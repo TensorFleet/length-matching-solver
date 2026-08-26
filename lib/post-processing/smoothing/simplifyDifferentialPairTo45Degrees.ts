@@ -57,10 +57,15 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
   const getMaximumInteriorPairSeparation = (
     traces: SimplifiedPcbTraces,
   ): number => {
-    const first = parseSimplifiedPcbTrace(traces[firstIndex]!, input.layerCount)
+    const first = parseSimplifiedPcbTrace(
+      traces[firstIndex]!,
+      input.layerCount,
+      { allowThroughObstacle: true },
+    )
     const second = parseSimplifiedPcbTrace(
       traces[secondIndex]!,
       input.layerCount,
+      { allowThroughObstacle: true },
     )
     let maximumSeparation = 0
     for (const [segments, otherSegments] of [
@@ -96,10 +101,15 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
   const getMinimumInteriorPairEdgeGap = (
     traces: SimplifiedPcbTraces,
   ): number | null => {
-    const first = parseSimplifiedPcbTrace(traces[firstIndex]!, input.layerCount)
+    const first = parseSimplifiedPcbTrace(
+      traces[firstIndex]!,
+      input.layerCount,
+      { allowThroughObstacle: true },
+    )
     const second = parseSimplifiedPcbTrace(
       traces[secondIndex]!,
       input.layerCount,
+      { allowThroughObstacle: true },
     )
     let minimumGap = Number.POSITIVE_INFINITY
     for (const [segments, otherSegments] of [
@@ -127,10 +137,15 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
     return Number.isFinite(minimumGap) ? minimumGap : null
   }
   const validatePairGeometry = (traces: SimplifiedPcbTraces): boolean => {
-    const first = parseSimplifiedPcbTrace(traces[firstIndex]!, input.layerCount)
+    const first = parseSimplifiedPcbTrace(
+      traces[firstIndex]!,
+      input.layerCount,
+      { allowThroughObstacle: true },
+    )
     const second = parseSimplifiedPcbTrace(
       traces[secondIndex]!,
       input.layerCount,
+      { allowThroughObstacle: true },
     )
     return validateCandidateGeometry(first, second, context)
   }
@@ -154,10 +169,12 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
   const initialFirst = parseSimplifiedPcbTrace(
     output[firstIndex]!,
     input.layerCount,
+    { allowThroughObstacle: true },
   )
   const initialSecond = parseSimplifiedPcbTrace(
     output[secondIndex]!,
     input.layerCount,
+    { allowThroughObstacle: true },
   )
   const initialLengthDifference = Math.abs(
     getSimplifiedTraceLength(initialFirst) -
@@ -416,10 +433,12 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
   const finalFirst = parseSimplifiedPcbTrace(
     output[firstIndex]!,
     input.layerCount,
+    { allowThroughObstacle: true },
   )
   const finalSecond = parseSimplifiedPcbTrace(
     output[secondIndex]!,
     input.layerCount,
+    { allowThroughObstacle: true },
   )
   const finalLengthDifference = Math.abs(
     getSimplifiedTraceLength(finalFirst) -

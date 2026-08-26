@@ -1,0 +1,210 @@
+{
+  "gate": "TensorFleet B2.23 J802 zero-KiCad-routing acceptance",
+  "accepted": false,
+  "solverStageAccepted": false,
+  "runtime": {
+    "bun": "1.4.0",
+    "elapsedMs": 103869.16,
+    "iterations": 1001,
+    "progress": 0.5
+  },
+  "input": {
+    "path": "fixtures/tensorfleet-b2.23-j802/post-processing-input.json",
+    "sha256": "66e254f7a49d9d89bd263177e44423e04b8b753c4939bb0e94c0c53476d56344",
+    "expectedSha256": "66e254f7a49d9d89bd263177e44423e04b8b753c4939bb0e94c0c53476d56344",
+    "immutableFixture": true,
+    "routeCount": 15,
+    "differentialPairCount": 5
+  },
+  "solver": {
+    "solved": true,
+    "failed": false,
+    "timedOut": false,
+    "routeCount": 15,
+    "endpointResults": [
+      {
+        "connectionName": "J802_9_/CM5/DPHY0_P.C_P",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_8_/CM5/DPHY0_P.C_N",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_6_/CM5/DPHY0_P.D1_P",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_5_/CM5/DPHY0_P.D1_N",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_3_/CM5/DPHY0_P.D0_P",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_22_+3V3_PI",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_21_SDA",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_20_SCL",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_2_/CM5/DPHY0_P.D0_N",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_18_/CM5/CAM_GPIO1",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_17_PANEL_ID1",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_15_/CM5/DPHY0_P.D3_P",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_12_/CM5/DPHY0_P.D2_P",
+        "valid": true
+      },
+      {
+        "connectionName": "J802_11_/CM5/DPHY0_P.D2_N",
+        "valid": true
+      }
+    ],
+    "pairResults": [
+      {
+        "connectionNames": [
+          "J802_2_/CM5/DPHY0_P.D0_N",
+          "J802_3_/CM5/DPHY0_P.D0_P"
+        ],
+        "residualMm": 1.1180603110005904e-9,
+        "toleranceMm": 0.15,
+        "valid": true
+      },
+      {
+        "connectionNames": [
+          "J802_5_/CM5/DPHY0_P.D1_N",
+          "J802_6_/CM5/DPHY0_P.D1_P"
+        ],
+        "residualMm": 1.7230377125088125e-9,
+        "toleranceMm": 0.15,
+        "valid": true
+      },
+      {
+        "connectionNames": [
+          "J802_8_/CM5/DPHY0_P.C_N",
+          "J802_9_/CM5/DPHY0_P.C_P"
+        ],
+        "residualMm": 6.968647880967183e-10,
+        "toleranceMm": 0.15,
+        "valid": true
+      },
+      {
+        "connectionNames": [
+          "J802_11_/CM5/DPHY0_P.D2_N",
+          "J802_12_/CM5/DPHY0_P.D2_P"
+        ],
+        "residualMm": 13.095360873005504,
+        "toleranceMm": 0.15,
+        "valid": false
+      },
+      {
+        "connectionNames": [
+          "J802_14_/CM5/DPHY0_P.D3_N",
+          "J802_15_/CM5/DPHY0_P.D3_P"
+        ],
+        "residualMm": 3.839205280746242,
+        "toleranceMm": 0.15,
+        "valid": false
+      }
+    ],
+    "postProcessingErrors": [
+      {
+        "type": "post_processing_error",
+        "stage": "differentialPairReroutingSolver",
+        "message": "PostProcessingSolver: differential pair J802_2_/CM5/DPHY0_P.D0_N/J802_3_/CM5/DPHY0_P.D0_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
+        "connectionNames": [
+          "J802_2_/CM5/DPHY0_P.D0_N",
+          "J802_3_/CM5/DPHY0_P.D0_P"
+        ],
+        "reason": "no-valid-candidate",
+        "returnedRouteSource": "input-hd-routes"
+      },
+      {
+        "type": "post_processing_error",
+        "stage": "differentialPairReroutingSolver",
+        "message": "PostProcessingSolver: differential pair J802_5_/CM5/DPHY0_P.D1_N/J802_6_/CM5/DPHY0_P.D1_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
+        "connectionNames": [
+          "J802_5_/CM5/DPHY0_P.D1_N",
+          "J802_6_/CM5/DPHY0_P.D1_P"
+        ],
+        "reason": "no-valid-candidate",
+        "returnedRouteSource": "input-hd-routes"
+      },
+      {
+        "type": "post_processing_error",
+        "stage": "differentialPairReroutingSolver",
+        "message": "PostProcessingSolver: differential pair J802_8_/CM5/DPHY0_P.C_N/J802_9_/CM5/DPHY0_P.C_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
+        "connectionNames": [
+          "J802_8_/CM5/DPHY0_P.C_N",
+          "J802_9_/CM5/DPHY0_P.C_P"
+        ],
+        "reason": "no-valid-candidate",
+        "returnedRouteSource": "input-hd-routes"
+      },
+      {
+        "type": "post_processing_error",
+        "stage": "differentialPairReroutingSolver",
+        "message": "PostProcessingSolver: differential pair J802_11_/CM5/DPHY0_P.D2_N/J802_12_/CM5/DPHY0_P.D2_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
+        "connectionNames": [
+          "J802_11_/CM5/DPHY0_P.D2_N",
+          "J802_12_/CM5/DPHY0_P.D2_P"
+        ],
+        "reason": "no-valid-candidate",
+        "returnedRouteSource": "input-hd-routes"
+      },
+      {
+        "type": "post_processing_error",
+        "stage": "differentialPairReroutingSolver",
+        "message": "PostProcessingSolver: differential pair J802_14_/CM5/DPHY0_P.D3_N/J802_15_/CM5/DPHY0_P.D3_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
+        "connectionNames": [
+          "J802_14_/CM5/DPHY0_P.D3_N",
+          "J802_15_/CM5/DPHY0_P.D3_P"
+        ],
+        "reason": "no-valid-candidate",
+        "returnedRouteSource": "input-hd-routes"
+      },
+      {
+        "type": "post_processing_error",
+        "stage": "lengthMatchingSolver",
+        "message": "LengthMatchingSolver: linear regression exhausted all segment/tooth combinations for \"J802_12_/CM5/DPHY0_P.D2_P\"; required 17.8909mm",
+        "connectionName": "J802_12_/CM5/DPHY0_P.D2_P",
+        "reason": "meander-search-exhausted",
+        "returnedRouteSource": "best-effort-hd-routes"
+      }
+    ],
+    "thrownError": ""
+  },
+  "downstream": {
+    "unchangedKiCadImport": "not_run",
+    "copperProvenance": "not_run",
+    "kicadDrc": "not_run",
+    "kicadUnconnected": "not_run",
+    "endpointAudit": "not_run",
+    "pairSkewAudit": "not_run",
+    "carrierReleaseGates": "not_run",
+    "reason": "solver stage failed; importing or repairing copper is forbidden"
+  }
+}

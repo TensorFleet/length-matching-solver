@@ -1,13 +1,13 @@
 import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
 import { getMinimumSegmentDistance } from "../../route-geometry"
 import type { Obstacle, SimplifiedPcbTrace } from "../../types"
+import { getTraceCopperGeometry } from "../model/getTraceCopperGeometry"
 import type {
   CopperSegment,
   CopperVia,
   ParsedTrace,
   Point,
 } from "../model/internal-types"
-import { getTraceCopperGeometry } from "../model/getTraceCopperGeometry"
 import { getLayerIndex } from "./getLayerIndex"
 import { segmentTouchesInflatedObstacle } from "./segmentTouchesInflatedObstacle"
 
@@ -119,46 +119,56 @@ export const validateCandidateGeometry = (
       segment.end.y + radius > context.bounds.maxY + EPSILON
     )
       return report(`segment-${segment.connectionName}-outside-bounds`)
-    if (segment.throughObstacle) return true
-    for (const obstacle of context.obstacles) {
-      if (!isObstacleOnLayer(obstacle, segment.layer, context.layerCount))
-        continue
-      if (isReplaceableTrackObstacle(obstacle)) continue
-      if (
-        context.replaceableTrackConnectionNames?.has(segment.connectionName) &&
-        obstacle.connectedTo.includes(segment.connectionName)
-      )
-        continue
-      const terminalPoints =
-        segment.terminal === "both"
-          ? [segment.start, segment.end]
-          : segment.terminal === "start"
-            ? [segment.start]
-            : segment.terminal === "end"
-              ? [segment.end]
-              : []
-      const exitsConnectedTerminalObstacle =
-        obstacle.connectedTo.includes(segment.connectionName) &&
-        terminalPoints.some((terminalPoint) => {
-          const localTerminal = rotateIntoObstacle(terminalPoint, obstacle)
-          return (
-            Math.abs(localTerminal.x) <= obstacle.width / 2 + EPSILON &&
-            Math.abs(localTerminal.y) <= obstacle.height / 2 + EPSILON
-          )
-        })
-      const obstacleMargin = context.obstacleMargin ?? segment.width
-      const touchesObstacle = isCircularViaObstacle(obstacle)
-        ? pointToSegmentDistance(obstacle.center, segment.start, segment.end) <
-          obstacle.width / 2 + radius + obstacleMargin - EPSILON
-        : segmentTouchesInflatedObstacle(
-            segment,
-            obstacle,
-            radius + obstacleMargin,
-          )
-      if (!exitsConnectedTerminalObstacle && touchesObstacle)
-        return report(
-          `segment-${segment.connectionName}-obstacle-${obstacle.obstacleId ?? "unknown"}`,
+    // A through-obstacle segment intentionally overlaps the component obstacle
+    // that owns it, but it is still real copper.  It must remain subject to
+    // immutable-copper spacing checks below.
+    if (!segment.throughObstacle) {
+      for (const obstacle of context.obstacles) {
+        if (!isObstacleOnLayer(obstacle, segment.layer, context.layerCount))
+          continue
+        if (isReplaceableTrackObstacle(obstacle)) continue
+        if (
+          context.replaceableTrackConnectionNames?.has(
+            segment.connectionName,
+          ) &&
+          obstacle.connectedTo.includes(segment.connectionName)
         )
+          continue
+        const terminalPoints =
+          segment.terminal === "both"
+            ? [segment.start, segment.end]
+            : segment.terminal === "start"
+              ? [segment.start]
+              : segment.terminal === "end"
+                ? [segment.end]
+                : []
+        const exitsConnectedTerminalObstacle =
+          obstacle.connectedTo.includes(segment.connectionName) &&
+          terminalPoints.some((terminalPoint) => {
+            const localTerminal = rotateIntoObstacle(terminalPoint, obstacle)
+            return (
+              Math.abs(localTerminal.x) <= obstacle.width / 2 + EPSILON &&
+              Math.abs(localTerminal.y) <= obstacle.height / 2 + EPSILON
+            )
+          })
+        const obstacleMargin = context.obstacleMargin ?? segment.width
+        const touchesObstacle = isCircularViaObstacle(obstacle)
+          ? pointToSegmentDistance(
+              obstacle.center,
+              segment.start,
+              segment.end,
+            ) <
+            obstacle.width / 2 + radius + obstacleMargin - EPSILON
+          : segmentTouchesInflatedObstacle(
+              segment,
+              obstacle,
+              radius + obstacleMargin,
+            )
+        if (!exitsConnectedTerminalObstacle && touchesObstacle)
+          return report(
+            `segment-${segment.connectionName}-obstacle-${obstacle.obstacleId ?? "unknown"}`,
+          )
+      }
     }
     for (const other of immutableCopper.segments) {
       if (other.layer !== segment.layer) continue

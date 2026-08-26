@@ -1,10 +1,9 @@
 import type { DifferentialPair, SimplifiedPcbTrace } from "../../types"
 import { DifferentialPairRoutingError } from "../errors/DifferentialPairRoutingError"
-import type { PostProcessingGridConfig } from "../types"
 import { createSearchGeometryValidator } from "../geometry/createSearchGeometryValidator"
 import {
-  validateCandidateGeometry,
   type CandidateGeometryContext,
+  validateCandidateGeometry,
 } from "../geometry/validateCandidateGeometry"
 import { getSimplifiedTraceLength } from "../length-matching/getSimplifiedTraceLength"
 import type {
@@ -13,9 +12,10 @@ import type {
   ParsedTrace,
 } from "../model/internal-types"
 import { parseSimplifiedPcbTrace } from "../model/parseSimplifiedPcbTrace"
+import type { PostProcessingGridConfig } from "../types"
+import { IncrementalCoupledPathSearch } from "./IncrementalCoupledPathSearch"
 import { createCoupledPairCandidate } from "./createCoupledPairCandidate"
 import { getCenterlineDistanceSamples } from "./getCenterlineDistanceSamples"
-import { IncrementalCoupledPathSearch } from "./IncrementalCoupledPathSearch"
 import { resolvePostProcessingGridConfig } from "./resolvePostProcessingGridConfig"
 import { resolveTerminalFanoutStation } from "./resolveTerminalFanoutStation"
 import type { CoupledPathPoint, CoupledPathSearchInput } from "./types"
@@ -176,10 +176,12 @@ export class DifferentialPairRoutingSession {
       first = parseSimplifiedPcbTrace(
         firstMatches[0]!.trace,
         this.input.layerCount,
+        { allowThroughObstacle: true },
       )
       second = parseSimplifiedPcbTrace(
         secondMatches[0]!.trace,
         this.input.layerCount,
+        { allowThroughObstacle: true },
       )
     } catch (error) {
       throw new DifferentialPairRoutingError({
