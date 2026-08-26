@@ -2,6 +2,7 @@ import type {
   DifferentialPair,
   HighDensityRoute,
   SimpleRouteConnection,
+  SimplifiedPcbTraceThroughObstacleRoutePoint,
   SimplifiedPcbTraceViaRoutePoint,
   SimplifiedPcbTraces,
 } from "../../types"
@@ -18,6 +19,7 @@ export type LengthMatchingTraceBinding = {
   traceIndex: number
   matchedRouteIndex: number
   viaTemplates: SimplifiedPcbTraceViaRoutePoint[]
+  throughObstacleTemplates: SimplifiedPcbTraceThroughObstacleRoutePoint[]
   startEndpoint: { x: number; y: number; z: number }
   endEndpoint: { x: number; y: number; z: number }
   startPortId?: string
@@ -59,16 +61,21 @@ export const createLengthMatchingBinding = (input: {
   ) {
     const trace = input.result.traces[traceIndex]!
     if (!targetConnectionNames.has(trace.connection_name)) continue
-    const onlyWireAndVia = trace.route.every(
-      (entry) => entry.route_type === "wire" || entry.route_type === "via",
+    const onlySupportedGeometry = trace.route.every(
+      (entry) =>
+        entry.route_type === "wire" ||
+        entry.route_type === "via" ||
+        entry.route_type === "through_obstacle",
     )
     const startsWithWire = trace.route[0]?.route_type === "wire"
-    if (!onlyWireAndVia || !startsWithWire) {
+    if (!onlySupportedGeometry || !startsWithWire) {
       throw new Error(
         `PostProcessingSolver: rerouted connection "${trace.connection_name}" cannot be bound to LengthMatchingSolver`,
       )
     }
-    const parsed = parseSimplifiedPcbTrace(trace, simpleRouteJson.layerCount)
+    const parsed = parseSimplifiedPcbTrace(trace, simpleRouteJson.layerCount, {
+      allowThroughObstacle: true,
+    })
     const firstWire = trace.route[0]
     if (firstWire.route_type !== "wire")
       throw new Error(
@@ -84,6 +91,8 @@ export const createLengthMatchingBinding = (input: {
     ]
     const vias: HighDensityRoute["vias"] = []
     const viaTemplates: SimplifiedPcbTraceViaRoutePoint[] = []
+    const throughObstacleTemplates: SimplifiedPcbTraceThroughObstacleRoutePoint[] =
+      []
     let currentLayer = firstWire.layer
     let currentWidth = firstWire.width
 
@@ -99,6 +108,40 @@ export const createLengthMatchingBinding = (input: {
           z: getLayerIndex(entry.layer, simpleRouteJson.layerCount),
           traceThickness: entry.width,
         })
+        currentWidth = entry.width
+        continue
+      }
+      if (entry.route_type === "through_obstacle") {
+        const nextLayer =
+          currentLayer === entry.from_layer
+            ? entry.to_layer
+            : currentLayer === entry.to_layer
+              ? entry.from_layer
+              : null
+        if (!nextLayer)
+          throw new Error(
+            `PostProcessingSolver: trace "${trace.connection_name}" has a discontinuous bound through-obstacle transition`,
+          )
+        const current = route.at(-1)!
+        if (
+          Math.hypot(current.x - entry.start.x, current.y - entry.start.y) >
+          1e-8
+        )
+          route.push({
+            x: entry.start.x,
+            y: entry.start.y,
+            z: getLayerIndex(currentLayer, simpleRouteJson.layerCount),
+            traceThickness: currentWidth,
+          })
+        route.at(-1)!.toNextSegmentType = "through_obstacle"
+        route.push({
+          x: entry.end.x,
+          y: entry.end.y,
+          z: getLayerIndex(nextLayer, simpleRouteJson.layerCount),
+          traceThickness: entry.width,
+        })
+        throughObstacleTemplates.push({ ...entry })
+        currentLayer = nextLayer
         currentWidth = entry.width
         continue
       }
@@ -181,6 +224,7 @@ export const createLengthMatchingBinding = (input: {
       traceIndex,
       matchedRouteIndex,
       viaTemplates,
+      throughObstacleTemplates,
       startEndpoint: { ...firstPoint },
       endEndpoint: { ...lastPoint },
       ...(parsed.startPortId ? { startPortId: parsed.startPortId } : {}),
