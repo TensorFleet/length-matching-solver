@@ -224,6 +224,7 @@ export class LengthMatchingSolver extends BaseSolver {
       throw new Error(
         `LengthMatchingSolver: missing planned target for ${getRegressionAttemptKey(candidate)}`,
       )
+    const geometryDiagnostics: string[] = []
     this.currentAttempt = evaluateMeanderCandidate({
       candidate,
       route,
@@ -242,6 +243,7 @@ export class LengthMatchingSolver extends BaseSolver {
           bounds: config.bounds,
           layerCount: config.layerCount,
           obstacleMargin: config.obstacleMargin,
+          diagnostics: geometryDiagnostics,
         }),
       getCenterlineDistanceCost:
         activePair.pair.minimumCenterlineDistance === undefined &&
@@ -257,7 +259,12 @@ export class LengthMatchingSolver extends BaseSolver {
                   activePair.pair.minimumCenterlineDistance,
                 maximumCenterlineDistance:
                   activePair.pair.maximumCenterlineDistance,
-              }),
+              }) ??
+              (activePair.pair.maxUncoupledLength !== undefined &&
+              candidate.segmentLength <=
+                activePair.pair.maxUncoupledLength + 1e-8
+                ? 0
+                : null),
     })
     this.candidatesTried++
     if (this.currentAttempt.invalidReason === "below-minimum-height")
@@ -274,6 +281,10 @@ export class LengthMatchingSolver extends BaseSolver {
       resultingError: this.currentAttempt.resultingError,
       qualityScore: this.currentAttempt.qualityScore,
       accepted: this.currentAttempt.valid,
+      invalidReason: this.currentAttempt.invalidReason,
+      maximumAddedLength: this.currentAttempt.maximumAddedLength,
+      geometryDiagnostics,
+      testedSegment: this.currentAttempt.testedSegment,
     }
     if (!this.currentAttempt.valid) return
     if (activePair.plannedAttemptTargets !== null) {

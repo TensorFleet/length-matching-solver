@@ -29,14 +29,18 @@ export const getLengthMatchingPairs = (input: {
             trace.route[0]?.route_type !== "wire" ||
             !trace.route.every(
               (entry) =>
-                entry.route_type === "wire" || entry.route_type === "via",
+                entry.route_type === "wire" ||
+                entry.route_type === "via" ||
+                entry.route_type === "through_obstacle",
             ),
         )
       )
         return false
       const lengths = traces.map((trace) =>
         getSimplifiedTraceLength(
-          parseSimplifiedPcbTrace(trace, input.layerCount),
+          parseSimplifiedPcbTrace(trace, input.layerCount, {
+            allowThroughObstacle: true,
+          }),
         ),
       )
       return Math.abs(lengths[0]! - lengths[1]!) > pair.lengthTolerance + 1e-7

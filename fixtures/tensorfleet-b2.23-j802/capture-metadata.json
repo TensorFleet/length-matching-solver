@@ -1,0 +1,106 @@
+{
+  "importer": {
+    "kicadts": "github:TensorFleet/kicadts#62c1e39",
+    "import_elapsed_ms": 13230.75,
+    "element_count": 5301,
+    "warning_count": 0
+  },
+  "coordinate_transform": {
+    "x": {
+      "scale": 1,
+      "offset": 132.95000018181815,
+      "maxError": 0.000001818181829094101
+    },
+    "y": {
+      "scale": -1,
+      "offset": 52.00000063636364,
+      "maxError": 0.0000013636363629387915
+    }
+  },
+  "conversion_repairs": {
+    "outside_obstacles_removed": 15,
+    "internal_net_aliases_populated": 15
+  },
+  "benchmark": {
+    "run_id": "acceptance-capture",
+    "board_path": "/private/tmp/vaio-b223-tscircuit-acceptance/kicad-b2.23-tscircuit-zero-kicad-gate/vaio_cm5_carrier.kicad_pcb",
+    "before_snapshot_path": "/private/tmp/vaio-b223-tscircuit-acceptance/experiments/b2.23-tscircuit-zero-kicad/j802-before.json",
+    "after_snapshot_path": "/private/tmp/vaio-b223-tscircuit-acceptance/experiments/b2.23-tscircuit-zero-kicad/j802-after-placement.json"
+  },
+  "routing": {
+    "variant": "patched-import",
+    "connection_group": "all",
+    "obstacle_margin_mm": 0.2,
+    "differential_pair_gap_mm": 0.2,
+    "solved": false,
+    "failed": false,
+    "timed_out": true,
+    "stopped_after_length_matcher_capture": true,
+    "error": null,
+    "max_routing_ms": 600000,
+    "elapsed_ms": 14455.13,
+    "iterations": 2474683,
+    "phase": "lengthMatchingPostProcessingSolver",
+    "phases_ms": {
+      "preprocessSimpleRouteJsonSolver": 6.903125000000728,
+      "componentDetectionSolver": 1.2289999999993597,
+      "escapeViaLocationSolver": 3.760334000000512,
+      "netToPointPairsSolver": 0.2577500000006694,
+      "topologyPlanningSolver": 393.58066599999984,
+      "topologyMergingSolver": 0.7633329999989655,
+      "nodeDimensionSubdivisionSolver": 26.217749999999796,
+      "edgeSolver": 333.7983750000003,
+      "availableSegmentPointSolver": 21.28216700000121,
+      "necessaryCrampedPortPointSolver": 14.253791000001002,
+      "portPointPathingSolver": 6091.808499999999,
+      "uniformPortDistributionSolver": 18.289499999998952,
+      "highDensityRouteSolver": 775.5312080000003,
+      "highDensityForceImproveSolver": 348.1011660000004,
+      "highDensityRepairSolver": 0.06037500000093132,
+      "highDensityStitchSolver": 19.028125000000728,
+      "traceSimplificationSolver": 825.8471659999996,
+      "traceWidthSolver": 9.655833000000712,
+      "globalDrcForceImproveSolver": 7.398333000001003,
+      "exactGeometryDrcForceImproveSolver": 3.018332999999984,
+      "lengthMatchingPostProcessingSolver": 0
+    },
+    "connection_count": 15,
+    "differential_pair_count": 5,
+    "differential_pad_pairs": [
+      [
+        "2",
+        "3"
+      ],
+      [
+        "5",
+        "6"
+      ],
+      [
+        "8",
+        "9"
+      ],
+      [
+        "11",
+        "12"
+      ],
+      [
+        "14",
+        "15"
+      ]
+    ],
+    "post_processing": {
+      "solver_name": "PostProcessingSolver",
+      "solved": false,
+      "failed": false,
+      "iterations": 13,
+      "progress": 0.5,
+      "active_solver_name": "LengthMatchingSolver",
+      "active_solver_iterations": 0,
+      "active_solver_progress": 0,
+      "active_solver_stats": {},
+      "candidates_tried": 0
+    },
+    "obstacle_count": 1017
+  },
+  "boundary": "J802-only routing experiment; does not mutate KiCad and is not fabrication routing"
+}

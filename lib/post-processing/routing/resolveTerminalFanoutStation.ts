@@ -17,6 +17,7 @@ type ResolveTerminalFanoutStationInput = {
   maximumTurnDegrees: number
   searchStep: number
   isValid: (station: CoupledPathPoint) => boolean
+  preferFarthest?: boolean
 }
 
 /** Find the first clear station where terminal escape copper can become coupled. */
@@ -55,7 +56,12 @@ export const resolveTerminalFanoutStation = (
     1,
     Math.ceil((maximumTravelDistance - minimumTravelDistance) / increment) + 1,
   )
-  for (let attemptIndex = 0; attemptIndex < attemptCount; attemptIndex++) {
+  const attemptIndexes = Array.from(
+    { length: attemptCount },
+    (_, index) => index,
+  )
+  if (input.preferFarthest) attemptIndexes.reverse()
+  for (const attemptIndex of attemptIndexes) {
     const travelDistance = Math.min(
       maximumTravelDistance,
       minimumTravelDistance + attemptIndex * increment,

@@ -9,16 +9,23 @@ const POSITION_EPSILON = 1e-8
 export const parseSimplifiedPcbTrace = (
   trace: SimplifiedPcbTrace,
   layerCount: number,
+  options: { allowThroughObstacle?: boolean } = {},
 ): ParsedTrace => {
   if (trace.route.length === 0)
     throw new Error(`trace "${trace.connection_name}" has an empty route`)
   if (
     trace.route.some(
-      (entry) => entry.route_type !== "wire" && entry.route_type !== "via",
+      (entry) =>
+        entry.route_type !== "wire" &&
+        entry.route_type !== "via" &&
+        !(
+          options.allowThroughObstacle &&
+          entry.route_type === "through_obstacle"
+        ),
     )
   )
     throw new Error(
-      `trace "${trace.connection_name}" contains unsupported jumper or through-obstacle geometry`,
+      `trace "${trace.connection_name}" contains unsupported jumper geometry`,
     )
 
   const firstWireIndex = trace.route.findIndex(
@@ -35,6 +42,8 @@ export const parseSimplifiedPcbTrace = (
   const segments: CopperSegment[] = []
   const vias: ParsedTrace["vias"] = []
   const transitions: ParsedTrace["transitions"] = []
+  const throughObstacleTransitions: ParsedTrace["throughObstacleTransitions"] =
+    []
   let current: PathPoint | null = null
   let maximumWidth = firstWire.width
   if (firstWireIndex > 0) {
@@ -109,6 +118,83 @@ export const parseSimplifiedPcbTrace = (
       continue
     }
 
+    if (entry.route_type === "through_obstacle") {
+      if (!options.allowThroughObstacle)
+        throw new Error(
+          `trace "${trace.connection_name}" contains unsupported through-obstacle geometry`,
+        )
+      const transitionLayers = getTransitionLayers(
+        entry.from_layer,
+        entry.to_layer,
+        layerCount,
+      )
+      if (
+        getLayerIndex(entry.from_layer, layerCount) < 0 ||
+        getLayerIndex(entry.to_layer, layerCount) < 0 ||
+        entry.from_layer === entry.to_layer ||
+        transitionLayers.length < 2
+      )
+        throw new Error(
+          `trace "${trace.connection_name}" has an invalid through-obstacle transition`,
+        )
+      if (!current)
+        throw new Error(
+          `trace "${trace.connection_name}" has a leading through-obstacle transition`,
+        )
+      const fromLayer: string | null =
+        current.layer === entry.from_layer
+          ? entry.from_layer
+          : current.layer === entry.to_layer
+            ? entry.to_layer
+            : null
+      if (!fromLayer)
+        throw new Error(
+          `trace "${trace.connection_name}" has a discontinuous through-obstacle transition`,
+        )
+      if (
+        Math.hypot(current.x - entry.start.x, current.y - entry.start.y) >
+        POSITION_EPSILON
+      )
+        segments.push({
+          start: current,
+          end: entry.start,
+          layer: fromLayer,
+          width: current.width,
+          connectionName: trace.connection_name,
+          terminal: null,
+        })
+      const toLayer =
+        fromLayer === entry.from_layer ? entry.to_layer : entry.from_layer
+      if (
+        Math.hypot(entry.start.x - entry.end.x, entry.start.y - entry.end.y) >
+        POSITION_EPSILON
+      )
+        for (const layer of transitionLayers)
+          segments.push({
+            start: entry.start,
+            end: entry.end,
+            layer,
+            width: entry.width,
+            connectionName: trace.connection_name,
+            terminal: null,
+            throughObstacle: true,
+          })
+      throughObstacleTransitions.push({
+        ...entry,
+        from_layer: fromLayer,
+        to_layer: toLayer,
+      })
+      current = {
+        x: entry.end.x,
+        y: entry.end.y,
+        layer: toLayer,
+        width: entry.width,
+      }
+      points.push(current)
+      maximumWidth = Math.max(maximumWidth, entry.width)
+      continue
+    }
+
     if (entry.route_type !== "via")
       throw new Error(
         `trace "${trace.connection_name}" contains unsupported route geometry`,
@@ -117,6 +203,9 @@ export const parseSimplifiedPcbTrace = (
       throw new Error(`trace "${trace.connection_name}" has a leading via`)
     const fromIndex = getLayerIndex(entry.from_layer, layerCount)
     const toIndex = getLayerIndex(entry.to_layer, layerCount)
+    const viaLayers =
+      entry.via_span_layers ??
+      getTransitionLayers(entry.from_layer, entry.to_layer, layerCount)
     const viaDiameter = entry.via_diameter ?? current.width
     if (
       !Number.isFinite(entry.x) ||
@@ -124,6 +213,11 @@ export const parseSimplifiedPcbTrace = (
       fromIndex < 0 ||
       toIndex < 0 ||
       fromIndex === toIndex ||
+      viaLayers.length < 2 ||
+      !viaLayers.includes(entry.from_layer) ||
+      !viaLayers.includes(entry.to_layer) ||
+      new Set(viaLayers).size !== viaLayers.length ||
+      viaLayers.some((layer) => getLayerIndex(layer, layerCount) < 0) ||
       (entry.via_diameter !== undefined &&
         (!Number.isFinite(entry.via_diameter) || entry.via_diameter <= 0)) ||
       (entry.via_hole_diameter !== undefined &&
@@ -160,7 +254,7 @@ export const parseSimplifiedPcbTrace = (
     vias.push({
       x: entry.x,
       y: entry.y,
-      layers: getTransitionLayers(fromLayer, toLayer, layerCount),
+      layers: viaLayers,
       diameter: viaDiameter,
       connectionName: trace.connection_name,
       terminal: points.length === 1 ? "start" : null,
@@ -189,6 +283,7 @@ export const parseSimplifiedPcbTrace = (
     segments,
     vias,
     transitions,
+    throughObstacleTransitions,
     width: maximumWidth,
     viaDiameter: trace.__postProcessingViaDiameter ?? maximumWidth,
     ...(firstWire.start_pcb_port_id

@@ -81,6 +81,8 @@ export type SimplifiedPcbTraceViaRoutePoint = {
   y: number
   from_layer: string
   to_layer: string
+  /** Physical copper layers crossed by the drilled via barrel. */
+  via_span_layers?: string[]
   via_diameter?: number
   via_hole_diameter?: number
 }

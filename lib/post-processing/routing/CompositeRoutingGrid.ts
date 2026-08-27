@@ -45,14 +45,14 @@ export class CompositeRoutingGrid {
       innerBounds.minX,
       innerBounds.maxX,
       grid.innerGridStep,
-      [],
+      [input.end.x],
       input.start.x,
     )
     const innerY = this.createAxis(
       innerBounds.minY,
       innerBounds.maxY,
       grid.innerGridStep,
-      [],
+      [input.end.y],
       input.start.y,
     )
     const outerIds = this.createGrid(
@@ -72,6 +72,7 @@ export class CompositeRoutingGrid {
       this.connectBoundaries(side, outerIds, innerIds, innerBounds)
 
     const regularNodeIds = this.nodes.map((_, index) => index)
+    this.connectPreferredCorridors(regularNodeIds)
     this.connectEndpoint(input.start, regularNodeIds)
     this.connectEndpoint(input.end, regularNodeIds)
   }
@@ -253,30 +254,7 @@ export class CompositeRoutingGrid {
             neighborIds: new Set(),
           }) - 1
     this.endpointNodeIdByPoint.set(this.exactKeyFor(endpoint), endpointId)
-    const connectToNearest = (sourceId: number, count: number): void => {
-      const source = this.nodes[sourceId]!.point
-      const nearest = regularNodeIds
-        .filter((nodeId) => nodeId !== sourceId)
-        .map((nodeId) => ({
-          nodeId,
-          distance: Math.hypot(
-            this.nodes[nodeId]!.point.x - source.x,
-            this.nodes[nodeId]!.point.y - source.y,
-          ),
-        }))
-        .filter(({ distance }) => distance > 1e-10)
-        .sort(
-          (left, right) =>
-            left.distance - right.distance || left.nodeId - right.nodeId,
-        )
-        .slice(0, count)
-      if (nearest.length === 0)
-        throw new Error(
-          "PostProcessingSolver: composite grid has no endpoint connection candidates",
-        )
-      for (const { nodeId } of nearest) this.connect(sourceId, nodeId)
-    }
-    connectToNearest(endpointId, 8)
+    this.connectToNearest(endpointId, regularNodeIds, 8)
 
     for (const direction of DIRECTIONS) {
       const spoke = {
@@ -292,8 +270,54 @@ export class CompositeRoutingGrid {
         continue
       const spokeId = this.addNode(spoke)
       this.connect(endpointId, spokeId)
-      connectToNearest(spokeId, 4)
+      this.connectToNearest(spokeId, regularNodeIds, 4)
     }
+  }
+
+  private connectPreferredCorridors(regularNodeIds: number[]): void {
+    for (const corridor of this.input.preferredCorridors ?? []) {
+      const ids = corridor
+        .filter(
+          (point) =>
+            point.x >= this.input.bounds.minX &&
+            point.x <= this.input.bounds.maxX &&
+            point.y >= this.input.bounds.minY &&
+            point.y <= this.input.bounds.maxY,
+        )
+        .map((point) => this.addNode(point))
+      for (let index = 1; index < ids.length; index++)
+        this.connect(ids[index - 1]!, ids[index]!)
+      for (const id of new Set(ids))
+        this.connectToNearest(id, regularNodeIds, 4)
+    }
+  }
+
+  private connectToNearest(
+    sourceId: number,
+    candidates: number[],
+    count: number,
+  ): void {
+    const source = this.nodes[sourceId]!.point
+    const nearest = candidates
+      .filter((nodeId) => nodeId !== sourceId)
+      .map((nodeId) => ({
+        nodeId,
+        distance: Math.hypot(
+          this.nodes[nodeId]!.point.x - source.x,
+          this.nodes[nodeId]!.point.y - source.y,
+        ),
+      }))
+      .filter(({ distance }) => distance > 1e-10)
+      .sort(
+        (left, right) =>
+          left.distance - right.distance || left.nodeId - right.nodeId,
+      )
+      .slice(0, count)
+    if (nearest.length === 0)
+      throw new Error(
+        "PostProcessingSolver: composite grid has no connection candidates",
+      )
+    for (const { nodeId } of nearest) this.connect(sourceId, nodeId)
   }
 
   private addNode(point: PlanarPoint): number {

@@ -3,6 +3,11 @@ import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes
 import type { HighDensityRoute, Obstacle, RoutePoint } from "../../types"
 import { getLogicalConnectionName } from "../connection-routes"
 
+const obstaclesByLayerCache = new WeakMap<
+  Obstacle[],
+  Map<number, Obstacle[][]>
+>()
+
 /** Check candidate bounds, obstacle clearance, and clearance from other connections. */
 export const isCandidateGeometryValid = (input: {
   route: HighDensityRoute
@@ -12,7 +17,17 @@ export const isCandidateGeometryValid = (input: {
   bounds?: { minX: number; maxX: number; minY: number; maxY: number }
   layerCount: number
   obstacleMargin: number
+  diagnostics?: string[]
 }): boolean => {
+  const reject = (reason: string): false => {
+    if (
+      input.diagnostics &&
+      input.diagnostics.length < 20 &&
+      !input.diagnostics.includes(reason)
+    )
+      input.diagnostics.push(reason)
+    return false
+  }
   const segmentTouchesInflatedObstacle = (
     start: RoutePoint,
     end: RoutePoint,
@@ -23,6 +38,17 @@ export const isCandidateGeometryValid = (input: {
     const maxX = obstacle.center.x + obstacle.width / 2 + margin
     const minY = obstacle.center.y - obstacle.height / 2 - margin
     const maxY = obstacle.center.y + obstacle.height / 2 + margin
+    const segmentMinX = Math.min(start.x, end.x)
+    const segmentMaxX = Math.max(start.x, end.x)
+    const segmentMinY = Math.min(start.y, end.y)
+    const segmentMaxY = Math.max(start.y, end.y)
+    if (
+      segmentMaxX < minX ||
+      segmentMinX > maxX ||
+      segmentMaxY < minY ||
+      segmentMinY > maxY
+    )
+      return false
     if (
       (start.x >= minX &&
         start.x <= maxX &&
@@ -57,7 +83,7 @@ export const isCandidateGeometryValid = (input: {
         point.y > input.bounds!.maxY,
     )
   )
-    return false
+    return reject("candidate-out-of-bounds")
   const pointToSegmentDistance = (
     point: { x: number; y: number },
     start: RoutePoint,
@@ -82,22 +108,54 @@ export const isCandidateGeometryValid = (input: {
       point.y - (start.y + progress * dy),
     )
   }
+  const segmentsAreFartherApartThan = (
+    firstStart: RoutePoint,
+    firstEnd: RoutePoint,
+    secondStart: RoutePoint,
+    secondEnd: RoutePoint,
+    requiredDistance: number,
+  ): boolean =>
+    Math.max(firstStart.x, firstEnd.x) + requiredDistance <=
+      Math.min(secondStart.x, secondEnd.x) ||
+    Math.max(secondStart.x, secondEnd.x) + requiredDistance <=
+      Math.min(firstStart.x, firstEnd.x) ||
+    Math.max(firstStart.y, firstEnd.y) + requiredDistance <=
+      Math.min(secondStart.y, secondEnd.y) ||
+    Math.max(secondStart.y, secondEnd.y) + requiredDistance <=
+      Math.min(firstStart.y, firstEnd.y)
   const connectionName = getLogicalConnectionName(input.route)
   const obstacleMargin = input.route.traceThickness / 2 + input.obstacleMargin
+  let obstaclesByLayerForCounts = obstaclesByLayerCache.get(input.obstacles)
+  if (!obstaclesByLayerForCounts) {
+    obstaclesByLayerForCounts = new Map<number, Obstacle[][]>()
+    obstaclesByLayerCache.set(input.obstacles, obstaclesByLayerForCounts)
+  }
+  let obstaclesByLayer = obstaclesByLayerForCounts.get(input.layerCount)
+  if (!obstaclesByLayer) {
+    obstaclesByLayer = Array.from(
+      { length: input.layerCount },
+      () => [] as Obstacle[],
+    )
+    for (const obstacle of input.obstacles)
+      for (const layerIndex of getObstacleLayerIndexes(
+        obstacle,
+        input.layerCount,
+      ))
+        obstaclesByLayer[layerIndex]?.push(obstacle)
+    obstaclesByLayerForCounts.set(input.layerCount, obstaclesByLayer)
+  }
   for (let index = 0; index < input.meanderPoints.length - 1; index++) {
     const start = input.meanderPoints[index]!
     const end = input.meanderPoints[index + 1]!
-    for (const obstacle of input.obstacles) {
-      if (
-        !getObstacleLayerIndexes(obstacle, input.layerCount).includes(start.z)
-      )
-        continue
+    for (const obstacle of obstaclesByLayer[start.z] ?? []) {
       const isTerminalLead =
         index === 0 || index === input.meanderPoints.length - 2
       if (obstacle.connectedTo.includes(connectionName) && isTerminalLead)
         continue
       if (segmentTouchesInflatedObstacle(start, end, obstacle, obstacleMargin))
-        return false
+        return reject(
+          `obstacle:${obstacle.obstacleId ?? obstacle.connectedTo.join(",")}`,
+        )
     }
     for (const otherRoute of input.routedRoutes) {
       const sameConnection =
@@ -112,10 +170,19 @@ export const isCandidateGeometryValid = (input: {
           otherRoute.viaDiameter / 2 +
           input.obstacleMargin
         if (
+          via.x + requiredDistance <= Math.min(start.x, end.x) ||
+          via.x - requiredDistance >= Math.max(start.x, end.x) ||
+          via.y + requiredDistance <= Math.min(start.y, end.y) ||
+          via.y - requiredDistance >= Math.max(start.y, end.y)
+        )
+          continue
+        if (
           !(sameConnection && touchesSegmentEndpoint) &&
           pointToSegmentDistance(via, start, end) < requiredDistance
         )
-          return false
+          return reject(
+            `via:${getLogicalConnectionName(otherRoute)}@${via.x.toFixed(3)},${via.y.toFixed(3)}`,
+          )
       }
       if (sameConnection) continue
       for (
@@ -131,10 +198,20 @@ export const isCandidateGeometryValid = (input: {
           otherRoute.traceThickness / 2 +
           input.obstacleMargin
         if (
+          segmentsAreFartherApartThan(
+            start,
+            end,
+            otherStart,
+            otherEnd,
+            requiredDistance,
+          )
+        )
+          continue
+        if (
           getMinimumSegmentDistance(start, end, otherStart, otherEnd) <
           requiredDistance
         )
-          return false
+          return reject(`segment:${getLogicalConnectionName(otherRoute)}`)
       }
     }
   }

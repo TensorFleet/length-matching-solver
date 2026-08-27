@@ -3,6 +3,7 @@ import type { GraphicsObject } from "graphics-debug"
 import type { DifferentialPair, SimplifiedPcbTraces } from "../../types"
 import { cloneSimplifiedPcbTraces } from "../model/cloneSimplifiedPcbTraces"
 import { simplifyDifferentialPairTo45Degrees } from "../smoothing/simplifyDifferentialPairTo45Degrees"
+import { getConnectionNetAliases } from "../routing/getConnectionNetAliases"
 import type { InternalPostProcessingParams } from "../types"
 import { createPostProcessingVisualization } from "../visualization/createPostProcessingVisualization"
 import type { DifferentialPairReroutingOutput } from "./DifferentialPairReroutingSolver"
@@ -22,10 +23,20 @@ export type FortyFiveDegreeSimplificationOutput = {
 export class FortyFiveDegreeSimplificationSolver extends BaseSolver {
   private traces: SimplifiedPcbTraces
   private nextPairIndex = 0
+  private readonly replaceableTrackConnectionNames: ReadonlySet<string>
+  private readonly replaceableTraceConnectionNames: ReadonlySet<string>
 
   constructor(private readonly input: FortyFiveDegreeSimplificationInput) {
     super()
     this.traces = cloneSimplifiedPcbTraces(input.traces)
+    this.replaceableTrackConnectionNames = new Set(
+      input.reroutedPairs.flatMap((pair) =>
+        pair.connectionNames.flatMap(getConnectionNetAliases),
+      ),
+    )
+    this.replaceableTraceConnectionNames = new Set(
+      input.reroutedPairs.flatMap((pair) => pair.connectionNames),
+    )
     this.MAX_ITERATIONS = Math.max(1, input.reroutedPairs.length + 1)
   }
 
@@ -49,6 +60,8 @@ export class FortyFiveDegreeSimplificationSolver extends BaseSolver {
       obstacles: this.input.obstacles,
       bounds: this.input.bounds,
       layerCount: this.input.layerCount,
+      replaceableTrackConnectionNames: this.replaceableTrackConnectionNames,
+      replaceableTraceConnectionNames: this.replaceableTraceConnectionNames,
     })
     this.nextPairIndex++
     this.stats = {
