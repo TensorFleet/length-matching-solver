@@ -17,7 +17,17 @@ export const isCandidateGeometryValid = (input: {
   bounds?: { minX: number; maxX: number; minY: number; maxY: number }
   layerCount: number
   obstacleMargin: number
+  diagnostics?: string[]
 }): boolean => {
+  const reject = (reason: string): false => {
+    if (
+      input.diagnostics &&
+      input.diagnostics.length < 20 &&
+      !input.diagnostics.includes(reason)
+    )
+      input.diagnostics.push(reason)
+    return false
+  }
   const segmentTouchesInflatedObstacle = (
     start: RoutePoint,
     end: RoutePoint,
@@ -73,7 +83,7 @@ export const isCandidateGeometryValid = (input: {
         point.y > input.bounds!.maxY,
     )
   )
-    return false
+    return reject("candidate-out-of-bounds")
   const pointToSegmentDistance = (
     point: { x: number; y: number },
     start: RoutePoint,
@@ -143,7 +153,9 @@ export const isCandidateGeometryValid = (input: {
       if (obstacle.connectedTo.includes(connectionName) && isTerminalLead)
         continue
       if (segmentTouchesInflatedObstacle(start, end, obstacle, obstacleMargin))
-        return false
+        return reject(
+          `obstacle:${obstacle.obstacleId ?? obstacle.connectedTo.join(",")}`,
+        )
     }
     for (const otherRoute of input.routedRoutes) {
       const sameConnection =
@@ -168,7 +180,9 @@ export const isCandidateGeometryValid = (input: {
           !(sameConnection && touchesSegmentEndpoint) &&
           pointToSegmentDistance(via, start, end) < requiredDistance
         )
-          return false
+          return reject(
+            `via:${getLogicalConnectionName(otherRoute)}@${via.x.toFixed(3)},${via.y.toFixed(3)}`,
+          )
       }
       if (sameConnection) continue
       for (
@@ -197,7 +211,7 @@ export const isCandidateGeometryValid = (input: {
           getMinimumSegmentDistance(start, end, otherStart, otherEnd) <
           requiredDistance
         )
-          return false
+          return reject(`segment:${getLogicalConnectionName(otherRoute)}`)
       }
     }
   }

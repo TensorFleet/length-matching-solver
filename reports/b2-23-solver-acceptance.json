@@ -4,17 +4,19 @@
   "solverStageAccepted": false,
   "runtime": {
     "bun": "1.4.0",
-    "elapsedMs": 103869.16,
-    "iterations": 1001,
-    "progress": 0.5
+    "elapsedMs": 348196.17,
+    "iterations": 143724,
+    "progress": 0.75
   },
   "input": {
-    "path": "fixtures/tensorfleet-b2.23-j802/post-processing-input.json",
-    "sha256": "66e254f7a49d9d89bd263177e44423e04b8b753c4939bb0e94c0c53476d56344",
-    "expectedSha256": "66e254f7a49d9d89bd263177e44423e04b8b753c4939bb0e94c0c53476d56344",
+    "path": "fixtures/tensorfleet-b2.23-j802/post-processing-input-six-layer.json",
+    "sha256": "64256db849253f08e7ae417d2e8fc091c87f13e15f7efd70a500e15be9bdea6f",
+    "expectedSha256": "64256db849253f08e7ae417d2e8fc091c87f13e15f7efd70a500e15be9bdea6f",
     "immutableFixture": true,
     "routeCount": 15,
-    "differentialPairCount": 5
+    "differentialPairCount": 5,
+    "layerCount": 6,
+    "obstacleCount": 1778
   },
   "solver": {
     "solved": true,
@@ -89,7 +91,7 @@
           "J802_2_/CM5/DPHY0_P.D0_N",
           "J802_3_/CM5/DPHY0_P.D0_P"
         ],
-        "residualMm": 1.1180603110005904e-9,
+        "residualMm": 0.018684359798562866,
         "toleranceMm": 0.15,
         "valid": true
       },
@@ -98,7 +100,7 @@
           "J802_5_/CM5/DPHY0_P.D1_N",
           "J802_6_/CM5/DPHY0_P.D1_P"
         ],
-        "residualMm": 1.7230377125088125e-9,
+        "residualMm": 0.0967149202291111,
         "toleranceMm": 0.15,
         "valid": true
       },
@@ -107,7 +109,7 @@
           "J802_8_/CM5/DPHY0_P.C_N",
           "J802_9_/CM5/DPHY0_P.C_P"
         ],
-        "residualMm": 6.968647880967183e-10,
+        "residualMm": 0.14000000000001478,
         "toleranceMm": 0.15,
         "valid": true
       },
@@ -116,82 +118,449 @@
           "J802_11_/CM5/DPHY0_P.D2_N",
           "J802_12_/CM5/DPHY0_P.D2_P"
         ],
-        "residualMm": 13.095360873005504,
+        "residualMm": 0.13999999999998636,
         "toleranceMm": 0.15,
-        "valid": false
+        "valid": true
       },
       {
         "connectionNames": [
           "J802_14_/CM5/DPHY0_P.D3_N",
           "J802_15_/CM5/DPHY0_P.D3_P"
         ],
-        "residualMm": 3.839205280746242,
+        "residualMm": 0.14999999977871425,
         "toleranceMm": 0.15,
-        "valid": false
+        "valid": true
+      }
+    ],
+    "throughViaProvenanceAccepted": true,
+    "generatedViaResults": [
+      {
+        "connectionName": "J802_9_/CM5/DPHY0_P.C_P",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_9_/CM5/DPHY0_P.C_P",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_8_/CM5/DPHY0_P.C_N",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_8_/CM5/DPHY0_P.C_N",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_5_/CM5/DPHY0_P.D1_N",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_5_/CM5/DPHY0_P.D1_N",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_3_/CM5/DPHY0_P.D0_P",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_3_/CM5/DPHY0_P.D0_P",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_3_/CM5/DPHY0_P.D0_P",
+        "viaIndex": 2,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_3_/CM5/DPHY0_P.D0_P",
+        "viaIndex": 3,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_2_/CM5/DPHY0_P.D0_N",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_2_/CM5/DPHY0_P.D0_N",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_2_/CM5/DPHY0_P.D0_N",
+        "viaIndex": 2,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_2_/CM5/DPHY0_P.D0_N",
+        "viaIndex": 3,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_15_/CM5/DPHY0_P.D3_P",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_15_/CM5/DPHY0_P.D3_P",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_15_/CM5/DPHY0_P.D3_P",
+        "viaIndex": 2,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_15_/CM5/DPHY0_P.D3_P",
+        "viaIndex": 3,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_15_/CM5/DPHY0_P.D3_P",
+        "viaIndex": 4,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 2,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 3,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 4,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 5,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_14_/CM5/DPHY0_P.D3_N",
+        "viaIndex": 6,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_12_/CM5/DPHY0_P.D2_P",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_12_/CM5/DPHY0_P.D2_P",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_11_/CM5/DPHY0_P.D2_N",
+        "viaIndex": 0,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_11_/CM5/DPHY0_P.D2_N",
+        "viaIndex": 1,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_11_/CM5/DPHY0_P.D2_N",
+        "viaIndex": 2,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
+      },
+      {
+        "connectionName": "J802_11_/CM5/DPHY0_P.D2_N",
+        "viaIndex": 3,
+        "zLayers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "valid": true
       }
     ],
     "postProcessingErrors": [
       {
         "type": "post_processing_error",
-        "stage": "differentialPairReroutingSolver",
-        "message": "PostProcessingSolver: differential pair J802_2_/CM5/DPHY0_P.D0_N/J802_3_/CM5/DPHY0_P.D0_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
+        "stage": "hdRouteReconstructionSolver",
+        "message": "PostProcessingSolver: length matching produced invalid complete copper for pair J802_2_/CM5/DPHY0_P.D0_N/J802_3_/CM5/DPHY0_P.D0_P: segment-J802_2_/CM5/DPHY0_P.D0_N-trace-J802_6_/CM5/DPHY0_P.D1_P|first-member-clearance",
         "connectionNames": [
           "J802_2_/CM5/DPHY0_P.D0_N",
           "J802_3_/CM5/DPHY0_P.D0_P"
         ],
-        "reason": "no-valid-candidate",
-        "returnedRouteSource": "input-hd-routes"
-      },
-      {
-        "type": "post_processing_error",
-        "stage": "differentialPairReroutingSolver",
-        "message": "PostProcessingSolver: differential pair J802_5_/CM5/DPHY0_P.D1_N/J802_6_/CM5/DPHY0_P.D1_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
-        "connectionNames": [
-          "J802_5_/CM5/DPHY0_P.D1_N",
-          "J802_6_/CM5/DPHY0_P.D1_P"
-        ],
-        "reason": "no-valid-candidate",
-        "returnedRouteSource": "input-hd-routes"
-      },
-      {
-        "type": "post_processing_error",
-        "stage": "differentialPairReroutingSolver",
-        "message": "PostProcessingSolver: differential pair J802_8_/CM5/DPHY0_P.C_N/J802_9_/CM5/DPHY0_P.C_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
-        "connectionNames": [
-          "J802_8_/CM5/DPHY0_P.C_N",
-          "J802_9_/CM5/DPHY0_P.C_P"
-        ],
-        "reason": "no-valid-candidate",
-        "returnedRouteSource": "input-hd-routes"
-      },
-      {
-        "type": "post_processing_error",
-        "stage": "differentialPairReroutingSolver",
-        "message": "PostProcessingSolver: differential pair J802_11_/CM5/DPHY0_P.D2_N/J802_12_/CM5/DPHY0_P.D2_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
-        "connectionNames": [
-          "J802_11_/CM5/DPHY0_P.D2_N",
-          "J802_12_/CM5/DPHY0_P.D2_P"
-        ],
-        "reason": "no-valid-candidate",
-        "returnedRouteSource": "input-hd-routes"
-      },
-      {
-        "type": "post_processing_error",
-        "stage": "differentialPairReroutingSolver",
-        "message": "PostProcessingSolver: differential pair J802_14_/CM5/DPHY0_P.D3_N/J802_15_/CM5/DPHY0_P.D3_P could not be improved without violating bounds, copper clearance, or coupled-via constraints",
-        "connectionNames": [
-          "J802_14_/CM5/DPHY0_P.D3_N",
-          "J802_15_/CM5/DPHY0_P.D3_P"
-        ],
-        "reason": "no-valid-candidate",
-        "returnedRouteSource": "input-hd-routes"
-      },
-      {
-        "type": "post_processing_error",
-        "stage": "lengthMatchingSolver",
-        "message": "LengthMatchingSolver: linear regression exhausted all segment/tooth combinations for \"J802_12_/CM5/DPHY0_P.D2_P\"; required 17.8909mm",
-        "connectionName": "J802_12_/CM5/DPHY0_P.D2_P",
-        "reason": "meander-search-exhausted",
+        "reason": "invalid-final-copper",
         "returnedRouteSource": "best-effort-hd-routes"
       }
     ],

@@ -14,6 +14,7 @@
   },
   "scripts": {
     "acceptance:b2.23": "bun scripts/run-b2-23-solver-acceptance.ts",
+    "diagnose:b2.23": "bun scripts/diagnose-b2-23-coupled-search.ts",
     "start": "cosmos",
     "build": "tsup lib/index.ts --format esm --dts --sourcemap",
     "test": "bun test --timeout 9999999",

@@ -8,6 +8,7 @@ import type {
 import { validateCandidateGeometry } from "../geometry/validateCandidateGeometry"
 import { getSimplifiedTraceLength } from "../length-matching/getSimplifiedTraceLength"
 import { parseSimplifiedPcbTrace } from "../model/parseSimplifiedPcbTrace"
+import { getConnectionNetAliases } from "../routing/getConnectionNetAliases"
 
 const EPSILON = 1e-8
 
@@ -27,6 +28,8 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
   obstacles: Parameters<typeof validateCandidateGeometry>[2]["obstacles"]
   bounds: Parameters<typeof validateCandidateGeometry>[2]["bounds"]
   layerCount: number
+  replaceableTrackConnectionNames?: ReadonlySet<string>
+  replaceableTraceConnectionNames?: ReadonlySet<string>
 }): SimplifiedPcbTraces => {
   const pairName = input.pair.connectionNames.join("/")
   const indexes = input.pair.connectionNames.map((connectionName) =>
@@ -53,6 +56,15 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
     obstacles: input.obstacles,
     bounds: input.bounds,
     layerCount: input.layerCount,
+    // Validate with the same physical model used by the coupled router.  The
+    // captured KiCad tracks/vias for every rerouted net are reference copper,
+    // not immutable obstacles, and ordinary board clearance is 0.10 mm.
+    obstacleMargin: 0.1,
+    circularViaObstacles: true,
+    allowViaLeadInOverlap: true,
+    replaceableTrackConnectionNames:
+      input.replaceableTrackConnectionNames ??
+      new Set(input.pair.connectionNames.flatMap(getConnectionNetAliases)),
   }
   const getMaximumInteriorPairSeparation = (
     traces: SimplifiedPcbTraces,
@@ -136,7 +148,10 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
     }
     return Number.isFinite(minimumGap) ? minimumGap : null
   }
-  const validatePairGeometry = (traces: SimplifiedPcbTraces): boolean => {
+  const validatePairGeometry = (
+    traces: SimplifiedPcbTraces,
+    diagnostics?: string[],
+  ): boolean => {
     const first = parseSimplifiedPcbTrace(
       traces[firstIndex]!,
       input.layerCount,
@@ -147,11 +162,15 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
       input.layerCount,
       { allowThroughObstacle: true },
     )
-    return validateCandidateGeometry(first, second, context)
+    return validateCandidateGeometry(first, second, {
+      ...context,
+      diagnostics,
+    })
   }
-  if (!validatePairGeometry(output))
+  const initialGeometryDiagnostics: string[] = []
+  if (!validatePairGeometry(output, initialGeometryDiagnostics))
     throw new Error(
-      `FortyFiveDegreeSimplificationSolver: rerouted pair ${pairName} has invalid complete copper before simplification`,
+      `FortyFiveDegreeSimplificationSolver: rerouted pair ${pairName} has invalid complete copper before simplification: ${initialGeometryDiagnostics.join("|")}`,
     )
   const exactCenterlineSpacingIsRequired =
     input.pair.maxUncoupledLength !== undefined &&

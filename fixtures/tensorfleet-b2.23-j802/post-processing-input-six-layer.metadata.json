@@ -1,0 +1,8 @@
+{
+  "layer_count": 6,
+  "obstacle_source": "fresh kicad-to-circuit-json import",
+  "base_route_source": "immutable tscircuit capacity-autorouter capture 66e254f7...",
+  "kicad_copper_imported": false,
+  "obstacle_count": 1778,
+  "route_count": 15
+}

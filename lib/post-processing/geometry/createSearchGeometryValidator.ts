@@ -1,11 +1,11 @@
 import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
 import { getMinimumSegmentDistance } from "../../route-geometry"
 import type { Obstacle, SimplifiedPcbTrace } from "../../types"
-import type { CopperSegment, CopperVia, Point } from "../model/internal-types"
 import { getTraceCopperGeometry } from "../model/getTraceCopperGeometry"
+import type { CopperSegment, CopperVia, Point } from "../model/internal-types"
+import { getConnectionNetAliases } from "../routing/getConnectionNetAliases"
 import type { CoupledPathPoint } from "../routing/types"
 import { getLayerIndex } from "./getLayerIndex"
-import { getTransitionLayers } from "./getTransitionLayers"
 import { segmentTouchesInflatedObstacle } from "./segmentTouchesInflatedObstacle"
 
 export type SearchGeometryValidator = {
@@ -42,8 +42,11 @@ export const createSearchGeometryValidator = (input: {
   secondViaDiameter: number
   centerlineSpacing: number
   side: 1 | -1
+  endSide?: 1 | -1
   terminalFanout?: boolean
   terminalMiterMargin?: number
+  obstacleMargin?: number
+  replaceableTrackConnectionNames?: ReadonlySet<string>
 }): SearchGeometryValidator => {
   const immutableSegments: CopperSegment[] = []
   const immutableVias: CopperVia[] = []
@@ -102,22 +105,42 @@ export const createSearchGeometryValidator = (input: {
     const z = getLayerIndex(layer, input.layerCount)
     return getObstacleLayerIndexes(obstacle, input.layerCount).includes(z)
   }
+  const isReplaceableTrackObstacle = (obstacle: Obstacle): boolean =>
+    (obstacle.obstacleId?.startsWith("track_") === true ||
+      obstacle.obstacleId?.startsWith("via_") === true) &&
+    obstacle.connectedTo.some((connectionName) =>
+      input.replaceableTrackConnectionNames?.has(connectionName),
+    )
+  const obstacleIsConnectedTo = (
+    obstacle: Obstacle,
+    connectionName: string,
+  ): boolean =>
+    getConnectionNetAliases(connectionName).some((alias) =>
+      obstacle.connectedTo.includes(alias),
+    )
   const laneSegments = (
     start: CoupledPathPoint,
     end: CoupledPathPoint,
   ): CopperSegment[] => {
     const length = Math.hypot(end.x - start.x, end.y - start.y)
     if (length === 0) return []
-    const normal = {
-      x:
-        ((-(end.y - start.y) / length) * input.side * input.centerlineSpacing) /
-        2,
-      y:
-        (((end.x - start.x) / length) * input.side * input.centerlineSpacing) /
-        2,
-    }
     const isStartTerminal = samePoint(start, input.start)
     const isEndTerminal = samePoint(end, input.end)
+    const effectiveSide = isEndTerminal
+      ? (input.endSide ?? input.side)
+      : input.side
+    const normal = {
+      x:
+        ((-(end.y - start.y) / length) *
+          effectiveSide *
+          input.centerlineSpacing) /
+        2,
+      y:
+        (((end.x - start.x) / length) *
+          effectiveSide *
+          input.centerlineSpacing) /
+        2,
+    }
     const terminal: CopperSegment["terminal"] = !input.terminalFanout
       ? null
       : isStartTerminal && isEndTerminal
@@ -172,15 +195,17 @@ export const createSearchGeometryValidator = (input: {
       throw new Error(
         "PostProcessingSolver: cannot orient terminal fanout on a zero-length spine",
       )
+    const effectiveSide =
+      terminal === "end" ? (input.endSide ?? input.side) : input.side
     const normal = {
       x:
         ((-direction.y / directionLength) *
-          input.side *
+          effectiveSide *
           input.centerlineSpacing) /
         2,
       y:
         ((direction.x / directionLength) *
-          input.side *
+          effectiveSide *
           input.centerlineSpacing) /
         2,
     }
@@ -223,11 +248,14 @@ export const createSearchGeometryValidator = (input: {
       stationPoints.every((point, lane) =>
         input.obstacles.every(
           (obstacle) =>
+            isReplaceableTrackObstacle(obstacle) ||
             !obstacleIsOnLayer(obstacle, station.layer) ||
             !obstacleContains(
               point,
               obstacle,
-              segments[lane]!.width * 1.5 + (input.terminalMiterMargin ?? 0),
+              segments[lane]!.width / 2 +
+                (input.obstacleMargin ?? segments[lane]!.width) +
+                (input.terminalMiterMargin ?? 0),
             ),
         ),
       ) &&
@@ -242,7 +270,7 @@ export const createSearchGeometryValidator = (input: {
   }
   const segmentIsClear = (segment: CopperSegment): boolean => {
     const radius = segment.width / 2
-    const inflation = radius + segment.width
+    const inflation = radius + (input.obstacleMargin ?? segment.width)
     const layerIndex = getLayerIndex(segment.layer, input.layerCount)
     const segmentMinX = Math.min(segment.start.x, segment.end.x)
     const segmentMaxX = Math.max(segment.start.x, segment.end.x)
@@ -259,6 +287,7 @@ export const createSearchGeometryValidator = (input: {
     }
     for (const obstacle of input.obstacles) {
       if (!obstacleIsOnLayer(obstacle, segment.layer)) continue
+      if (isReplaceableTrackObstacle(obstacle)) continue
       // Reject distant obstacles with a rotation-safe bound before exact sampling.
       const obstacleHalfExtent = Math.hypot(
         obstacle.width / 2 + inflation,
@@ -300,14 +329,14 @@ export const createSearchGeometryValidator = (input: {
             segment.start.y - endTerminal.y,
           )
       const exitsConnectedTerminal =
-        obstacle.connectedTo.includes(segment.connectionName) &&
+        obstacleIsConnectedTo(obstacle, segment.connectionName) &&
         (progressesOutOfStart || progressesIntoEnd)
       if (exitsConnectedTerminal) continue
       if (
         segmentTouchesInflatedObstacle(
           segment,
           obstacle,
-          radius + segment.width,
+          inflation,
         )
       )
         return false
@@ -316,7 +345,7 @@ export const createSearchGeometryValidator = (input: {
       const required =
         segment.width / 2 +
         other.width / 2 +
-        Math.max(segment.width, other.width)
+        (input.obstacleMargin ?? Math.max(segment.width, other.width))
       if (
         segmentMaxX + required < Math.min(other.start.x, other.end.x) ||
         segmentMinX - required > Math.max(other.start.x, other.end.x) ||
@@ -338,7 +367,9 @@ export const createSearchGeometryValidator = (input: {
       if (!via.layers.includes(segment.layer)) continue
       if (
         pointToSegmentDistance(via, segment.start, segment.end) <
-        segment.width / 2 + via.diameter / 2 + segment.width
+        segment.width / 2 +
+          via.diameter / 2 +
+          (input.obstacleMargin ?? segment.width)
       )
         return false
     }
@@ -356,27 +387,36 @@ export const createSearchGeometryValidator = (input: {
     for (const obstacle of input.obstacles) {
       if (!via.layers.some((layer) => obstacleIsOnLayer(obstacle, layer)))
         continue
+      if (isReplaceableTrackObstacle(obstacle)) continue
       const exitsConnectedTerminal =
         via.terminal !== null &&
-        obstacle.connectedTo.includes(via.connectionName) &&
+        obstacleIsConnectedTo(obstacle, via.connectionName) &&
         obstacleContains(via, obstacle, 0)
       if (
         !exitsConnectedTerminal &&
-        obstacleContains(via, obstacle, radius + via.diameter)
+        obstacleContains(
+          via,
+          obstacle,
+          radius + (input.obstacleMargin ?? via.diameter),
+        )
       )
         return false
     }
     for (const segment of immutableSegments) {
       if (!via.layers.includes(segment.layer)) continue
       const required =
-        radius + segment.width / 2 + Math.max(via.diameter, segment.width)
+        radius +
+        segment.width / 2 +
+        (input.obstacleMargin ?? Math.max(via.diameter, segment.width))
       if (pointToSegmentDistance(via, segment.start, segment.end) < required)
         return false
     }
     for (const other of immutableVias) {
       if (!other.layers.some((layer) => via.layers.includes(layer))) continue
       const required =
-        radius + other.diameter / 2 + Math.max(via.diameter, other.diameter)
+        radius +
+        other.diameter / 2 +
+        (input.obstacleMargin ?? Math.max(via.diameter, other.diameter))
       if (Math.hypot(via.x - other.x, via.y - other.y) < required) return false
     }
     return true
@@ -411,17 +451,40 @@ export const createSearchGeometryValidator = (input: {
         throw new Error(
           "PostProcessingSolver: cannot orient a coupled via on a zero-length spine",
         )
-      const layers = getTransitionLayers(point.layer, toLayer, input.layerCount)
+      // This workflow targets ordinary through vias, not blind/buried vias.
+      // The transition may electrically terminate on an inner layer, but the
+      // plated hole and clearance span the complete copper stack.
+      const layers = Array.from({ length: input.layerCount }, (_, index) =>
+        index === 0
+          ? "top"
+          : index === input.layerCount - 1
+            ? "bottom"
+            : `inner${index}`,
+      )
+      // Match createCoupledPairCandidate exactly: an ordinary layer change
+      // widens the pair transversely just enough to preserve the requested
+      // edge gap between the larger via pads.  The old search model staggered
+      // the vias longitudinally while the emitted candidate did not, so the
+      // search could reject viable locations and approve geometry it never
+      // actually emitted.
+      const edgeGap = Math.max(
+        0,
+        input.centerlineSpacing -
+          input.firstWidth / 2 -
+          input.secondWidth / 2,
+      )
+      const viaCenterSpacing = Math.max(
+        input.centerlineSpacing,
+        input.firstViaDiameter / 2 +
+          input.secondViaDiameter / 2 +
+          edgeGap,
+      )
       const normal = {
         x:
-          ((-direction.y / directionLength) *
-            input.side *
-            input.centerlineSpacing) /
+          ((-direction.y / directionLength) * input.side * viaCenterSpacing) /
           2,
         y:
-          ((direction.x / directionLength) *
-            input.side *
-            input.centerlineSpacing) /
+          ((direction.x / directionLength) * input.side * viaCenterSpacing) /
           2,
       }
       const terminal = samePoint(point, input.start)

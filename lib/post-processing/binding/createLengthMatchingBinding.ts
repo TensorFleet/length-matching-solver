@@ -10,6 +10,7 @@ import type { LengthMatchingSolverParams } from "../../length-matching/types"
 import { getLayerIndex } from "../geometry/getLayerIndex"
 import { getTransitionLayers } from "../geometry/getTransitionLayers"
 import { parseSimplifiedPcbTrace } from "../model/parseSimplifiedPcbTrace"
+import { getConnectionNetAliases } from "../routing/getConnectionNetAliases"
 import { createImmutableCollisionRoutes } from "./createImmutableCollisionRoutes"
 import { getLengthMatchingPairs } from "./getLengthMatchingPairs"
 import type { FortyFiveDegreeSimplificationOutput } from "../solvers/FortyFiveDegreeSimplificationSolver"
@@ -48,6 +49,9 @@ export const createLengthMatchingBinding = (input: {
   })
   const targetConnectionNames = new Set(
     differentialPairs.flatMap((pair) => pair.connectionNames),
+  )
+  const replaceableTrackConnectionNames = new Set(
+    [...targetConnectionNames].flatMap(getConnectionNetAliases),
   )
   const hdRoutes: HighDensityRoute[] = []
   const originalConnections: SimpleRouteConnection[] = []
@@ -176,10 +180,13 @@ export const createLengthMatchingBinding = (input: {
       vias.push({
         x: entry.x,
         y: entry.y,
-        zLayers: getTransitionLayers(
-          entry.from_layer,
-          entry.to_layer,
-          simpleRouteJson.layerCount,
+        zLayers: (
+          entry.via_span_layers ??
+          getTransitionLayers(
+            entry.from_layer,
+            entry.to_layer,
+            simpleRouteJson.layerCount,
+          )
         ).map((layer) => getLayerIndex(layer, simpleRouteJson.layerCount)),
       })
       viaTemplates.push({ ...entry })
@@ -246,21 +253,26 @@ export const createLengthMatchingBinding = (input: {
       ...createImmutableCollisionRoutes(trace, simpleRouteJson.layerCount),
     )
   }
-  const obstacleMargin = Math.max(
-    0,
-    ...hdRoutes
-      .filter((route) => route.route.length >= 2)
-      .map((route) => route.traceThickness),
+  const obstacles = simpleRouteJson.obstacles.filter(
+    (obstacle) =>
+      !(
+        (obstacle.obstacleId?.startsWith("track_") === true ||
+          obstacle.obstacleId?.startsWith("via_") === true) &&
+        obstacle.connectedTo.some((connectionName) =>
+          replaceableTrackConnectionNames.has(connectionName),
+        )
+      ),
   )
   return {
     solverParams: {
       hdRoutes,
       originalConnections,
       differentialPairs,
-      obstacles: simpleRouteJson.obstacles,
+      obstacles,
       bounds: simpleRouteJson.bounds,
       layerCount: simpleRouteJson.layerCount,
-      obstacleMargin,
+      obstacleMargin: 0.1,
+      minMeanderGap: 0.1,
     },
     traceBindings,
     baseTraces: structuredClone(input.result.traces),

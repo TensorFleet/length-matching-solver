@@ -8,6 +8,7 @@ import type {
   ParsedTrace,
   Point,
 } from "../model/internal-types"
+import { getConnectionNetAliases } from "../routing/getConnectionNetAliases"
 import { getLayerIndex } from "./getLayerIndex"
 import { segmentTouchesInflatedObstacle } from "./segmentTouchesInflatedObstacle"
 
@@ -35,9 +36,17 @@ export const validateCandidateGeometry = (
     return false
   }
   const isReplaceableTrackObstacle = (obstacle: Obstacle): boolean =>
-    obstacle.obstacleId?.startsWith("track_") === true &&
+    (obstacle.obstacleId?.startsWith("track_") === true ||
+      obstacle.obstacleId?.startsWith("via_") === true) &&
     obstacle.connectedTo.some((name) =>
       context.replaceableTrackConnectionNames?.has(name),
+    )
+  const obstacleIsConnectedTo = (
+    obstacle: Obstacle,
+    connectionName: string,
+  ): boolean =>
+    getConnectionNetAliases(connectionName).some((alias) =>
+      obstacle.connectedTo.includes(alias),
     )
   const isCircularViaObstacle = (obstacle: Obstacle): boolean =>
     context.circularViaObstacles === true &&
@@ -131,7 +140,7 @@ export const validateCandidateGeometry = (
           context.replaceableTrackConnectionNames?.has(
             segment.connectionName,
           ) &&
-          obstacle.connectedTo.includes(segment.connectionName)
+          obstacleIsConnectedTo(obstacle, segment.connectionName)
         )
           continue
         const terminalPoints =
@@ -143,7 +152,7 @@ export const validateCandidateGeometry = (
                 ? [segment.end]
                 : []
         const exitsConnectedTerminalObstacle =
-          obstacle.connectedTo.includes(segment.connectionName) &&
+          obstacleIsConnectedTo(obstacle, segment.connectionName) &&
           terminalPoints.some((terminalPoint) => {
             const localTerminal = rotateIntoObstacle(terminalPoint, obstacle)
             return (
@@ -229,13 +238,13 @@ export const validateCandidateGeometry = (
       if (isReplaceableTrackObstacle(obstacle)) continue
       if (
         context.replaceableTrackConnectionNames?.has(via.connectionName) &&
-        obstacle.connectedTo.includes(via.connectionName)
+        obstacleIsConnectedTo(obstacle, via.connectionName)
       )
         continue
       const local = rotateIntoObstacle(via, obstacle)
       const exitsConnectedTerminalObstacle =
         via.terminal !== null &&
-        obstacle.connectedTo.includes(via.connectionName) &&
+        obstacleIsConnectedTo(obstacle, via.connectionName) &&
         Math.abs(local.x) <= obstacle.width / 2 + EPSILON &&
         Math.abs(local.y) <= obstacle.height / 2 + EPSILON
       const obstacleMargin = context.obstacleMargin ?? via.diameter
@@ -294,8 +303,12 @@ export const validateCandidateGeometry = (
             secondSegment.end,
           ) <
           minimumDistance - EPSILON
-        )
+        ) {
+          context.diagnostics?.push(
+            `pair-segment-overlap:${JSON.stringify({ first: firstSegment, second: secondSegment })}`,
+          )
           return false
+        }
       }
     }
     for (const [vias, segments] of [
@@ -308,8 +321,12 @@ export const validateCandidateGeometry = (
           if (
             pointToSegmentDistance(via, segment.start, segment.end) <
             via.diameter / 2 + segment.width / 2 - EPSILON
-          )
+          ) {
+            context.diagnostics?.push(
+              `pair-via-segment-overlap:${JSON.stringify({ via, segment })}`,
+            )
             return false
+          }
         }
       }
     }
@@ -320,8 +337,12 @@ export const validateCandidateGeometry = (
         if (
           Math.hypot(firstVia.x - secondVia.x, firstVia.y - secondVia.y) <
           firstVia.diameter / 2 + secondVia.diameter / 2 - EPSILON
-        )
+        ) {
+          context.diagnostics?.push(
+            `pair-via-overlap:${JSON.stringify({ firstVia, secondVia })}`,
+          )
           return false
+        }
       }
     }
     return true
@@ -367,8 +388,12 @@ export const validateCandidateGeometry = (
             secondSegment.end,
           ) <
           firstSegment.width / 2 + secondSegment.width / 2 - EPSILON
-        )
+        ) {
+          context.diagnostics?.push(
+            `member-self-segment:${JSON.stringify({ firstSegment, secondSegment })}`,
+          )
           return true
+        }
       }
     }
     for (const via of parsed.vias) {
@@ -387,8 +412,12 @@ export const validateCandidateGeometry = (
           !touchesViaEndpoint &&
           pointToSegmentDistance(via, segment.start, segment.end) <
             via.diameter / 2 + segment.width / 2 - EPSILON
-        )
+        ) {
+          context.diagnostics?.push(
+            `member-self-via-segment:${JSON.stringify({ via, segment })}`,
+          )
           return true
+        }
       }
     }
     return false

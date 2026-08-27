@@ -7,9 +7,9 @@ import {
 } from "../lib/length-matching/connection-routes"
 
 const EXPECTED_INPUT_SHA256 =
-  "66e254f7a49d9d89bd263177e44423e04b8b753c4939bb0e94c0c53476d56344"
+  "64256db849253f08e7ae417d2e8fc091c87f13e15f7efd70a500e15be9bdea6f"
 const DEFAULT_INPUT =
-  "fixtures/tensorfleet-b2.23-j802/post-processing-input.json"
+  "fixtures/tensorfleet-b2.23-j802/post-processing-input-six-layer.json"
 const DEFAULT_REPORT = "reports/b2-23-solver-acceptance.json"
 
 const [inputPath = DEFAULT_INPUT, reportPath = DEFAULT_REPORT, maxMsRaw] =
@@ -100,8 +100,31 @@ const pairResults = params.differentialPairs.map((pair) => {
     valid: residualMm !== null && residualMm <= pair.lengthTolerance + 1e-8,
   }
 })
+const pairConnectionNames = new Set(
+  params.differentialPairs.flatMap((pair) => pair.connectionNames),
+)
+const expectedThroughViaLayers = Array.from(
+  { length: params.layerCount },
+  (_, index) => index,
+)
+const generatedViaResults = (output?.hdRoutes ?? [])
+  .filter((route) => pairConnectionNames.has(route.connectionName))
+  .flatMap((route) =>
+    route.vias.map((via, index) => ({
+      connectionName: route.connectionName,
+      viaIndex: index,
+      zLayers: via.zLayers ?? [],
+      valid:
+        via.zLayers?.length === expectedThroughViaLayers.length &&
+        expectedThroughViaLayers.every((layer) => via.zLayers!.includes(layer)),
+    })),
+  )
+const throughViaProvenanceAccepted = generatedViaResults.every(
+  (result) => result.valid,
+)
 const solverStageAccepted =
   inputSha256 === EXPECTED_INPUT_SHA256 &&
+  params.layerCount === 6 &&
   params.hdRoutes.length === 15 &&
   params.differentialPairs.length === 5 &&
   output !== undefined &&
@@ -110,6 +133,7 @@ const solverStageAccepted =
   endpointResults.length === 15 &&
   endpointResults.every((result) => result.valid) &&
   pairResults.every((result) => result.valid) &&
+  throughViaProvenanceAccepted &&
   thrown === undefined
 const report = {
   gate: "TensorFleet B2.23 J802 zero-KiCad-routing acceptance",
@@ -128,6 +152,8 @@ const report = {
     immutableFixture: inputSha256 === EXPECTED_INPUT_SHA256,
     routeCount: params.hdRoutes.length,
     differentialPairCount: params.differentialPairs.length,
+    layerCount: params.layerCount,
+    obstacleCount: params.obstacles.length,
   },
   solver: {
     solved: solver.solved,
@@ -136,6 +162,8 @@ const report = {
     routeCount: output?.hdRoutes.length ?? 0,
     endpointResults,
     pairResults,
+    throughViaProvenanceAccepted,
+    generatedViaResults,
     postProcessingErrors: output?.postProcessingErrors ?? [],
     thrownError:
       thrown instanceof Error ? thrown.message : String(thrown ?? ""),

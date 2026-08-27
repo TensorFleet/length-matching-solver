@@ -8,6 +8,7 @@ import { getLayerName } from "../geometry/getLayerName"
 import { getSimplifiedTraceLength } from "../length-matching/getSimplifiedTraceLength"
 import { validateCandidateGeometry } from "../geometry/validateCandidateGeometry"
 import { parseSimplifiedPcbTrace } from "../model/parseSimplifiedPcbTrace"
+import { getConnectionNetAliases } from "../routing/getConnectionNetAliases"
 import type { FortyFiveDegreeSimplificationOutput } from "../solvers/FortyFiveDegreeSimplificationSolver"
 import type { InternalPostProcessingParams } from "../types"
 import { PostProcessingConstraintError } from "../errors/PostProcessingConstraintError"
@@ -21,6 +22,11 @@ export const reconstructSimplifiedPcbTraces = (input: {
   params: InternalPostProcessingParams
 }): SimplifiedPcbTraces => {
   const { simpleRouteJson } = input.params
+  const replaceableTrackConnectionNames = new Set(
+    simpleRouteJson.differentialPairs.flatMap((declaredPair) =>
+      declaredPair.connectionNames.flatMap(getConnectionNetAliases),
+    ),
+  )
   if (
     input.result.matchedHdRoutes.length !==
     input.binding.solverParams.hdRoutes.length
@@ -191,6 +197,7 @@ export const reconstructSimplifiedPcbTraces = (input: {
         connectionNames: [...pair.connectionNames],
         reason: "length-tolerance-unsatisfied",
       })
+    const diagnostics: string[] = []
     const valid = validateCandidateGeometry(first, second, {
       immutableTraces: traces.filter(
         (_, index) => index !== firstMatch.index && index !== secondMatch.index,
@@ -198,10 +205,15 @@ export const reconstructSimplifiedPcbTraces = (input: {
       obstacles: simpleRouteJson.obstacles,
       bounds: simpleRouteJson.bounds,
       layerCount: simpleRouteJson.layerCount,
+      obstacleMargin: 0.1,
+      circularViaObstacles: true,
+      allowViaLeadInOverlap: true,
+      replaceableTrackConnectionNames,
+      diagnostics,
     })
     if (!valid)
       throw new PostProcessingConstraintError({
-        message: `PostProcessingSolver: length matching produced invalid complete copper for pair ${pairName}`,
+        message: `PostProcessingSolver: length matching produced invalid complete copper for pair ${pairName}: ${diagnostics.slice(0, 12).join("|")}`,
         connectionNames: [...pair.connectionNames],
         reason: "invalid-final-copper",
       })

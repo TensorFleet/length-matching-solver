@@ -203,6 +203,9 @@ export const parseSimplifiedPcbTrace = (
       throw new Error(`trace "${trace.connection_name}" has a leading via`)
     const fromIndex = getLayerIndex(entry.from_layer, layerCount)
     const toIndex = getLayerIndex(entry.to_layer, layerCount)
+    const viaLayers =
+      entry.via_span_layers ??
+      getTransitionLayers(entry.from_layer, entry.to_layer, layerCount)
     const viaDiameter = entry.via_diameter ?? current.width
     if (
       !Number.isFinite(entry.x) ||
@@ -210,6 +213,11 @@ export const parseSimplifiedPcbTrace = (
       fromIndex < 0 ||
       toIndex < 0 ||
       fromIndex === toIndex ||
+      viaLayers.length < 2 ||
+      !viaLayers.includes(entry.from_layer) ||
+      !viaLayers.includes(entry.to_layer) ||
+      new Set(viaLayers).size !== viaLayers.length ||
+      viaLayers.some((layer) => getLayerIndex(layer, layerCount) < 0) ||
       (entry.via_diameter !== undefined &&
         (!Number.isFinite(entry.via_diameter) || entry.via_diameter <= 0)) ||
       (entry.via_hole_diameter !== undefined &&
@@ -246,7 +254,7 @@ export const parseSimplifiedPcbTrace = (
     vias.push({
       x: entry.x,
       y: entry.y,
-      layers: getTransitionLayers(fromLayer, toLayer, layerCount),
+      layers: viaLayers,
       diameter: viaDiameter,
       connectionName: trace.connection_name,
       terminal: points.length === 1 ? "start" : null,

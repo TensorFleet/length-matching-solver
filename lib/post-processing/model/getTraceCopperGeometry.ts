@@ -51,11 +51,9 @@ export const getTraceCopperGeometry = (
     }
 
     if (entry.route_type === "via") {
-      const layers = getTransitionLayers(
-        entry.from_layer,
-        entry.to_layer,
-        layerCount,
-      )
+      const layers =
+        entry.via_span_layers ??
+        getTransitionLayers(entry.from_layer, entry.to_layer, layerCount)
       const currentAtVia = current as
         | (Point & { layer: string; width: number })
         | null
@@ -65,6 +63,10 @@ export const getTraceCopperGeometry = (
         !Number.isFinite(entry.x) ||
         !Number.isFinite(entry.y) ||
         layers.length < 2 ||
+        !layers.includes(entry.from_layer) ||
+        !layers.includes(entry.to_layer) ||
+        new Set(layers).size !== layers.length ||
+        layers.some((layer) => getLayerIndex(layer, layerCount) < 0) ||
         diameter === null ||
         !Number.isFinite(diameter) ||
         diameter <= 0 ||
